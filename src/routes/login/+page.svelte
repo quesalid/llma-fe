@@ -9,8 +9,7 @@
 		es: 'Español',
 		it: 'Italiano',
 		de: 'Deutsch',
-		fr: 'Français',
-		pt: 'Português'
+		fr: 'Français'
 	};
 
 	let currentLocale = $state(getLocale());
@@ -40,7 +39,7 @@
 			const data = await res.json();
 
 			if (!res.ok) {
-				error = data.error ?? m.login_error_generic();
+				error = m.login_error_generic();
 				return;
 			}
 

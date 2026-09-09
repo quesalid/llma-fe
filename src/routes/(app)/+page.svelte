@@ -4,13 +4,10 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineStatus, PipelinePhaseType, ReviewQueueType } from '$lib/domain/pipeline';
-	import {
-		pipelineStatusLabel,
-		pipelinePhaseLabel,
-		phaseNumberLabel,
-		reviewQueueLabel,
-		updatedDaysAgoLabel
-	} from '$lib/domain/labels';
+	import { pipelineStatusLabel, pipelinePhaseLabel, phaseNumberLabel, reviewQueueLabel, updatedAtLabel } from '$lib/domain/labels';
+	import { pipelineStatusColor } from '$lib/domain/colors';
+	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import DetailModal from '$lib/components/DetailModal.svelte';
 
 	type OwnedPipeline = {
 		id: string;
@@ -18,8 +15,8 @@
 		status: PipelineStatus;
 		phaseNumber: number;
 		phaseType: PipelinePhaseType;
-		updatedDaysAgo: number;
-		color: string;
+		updatedAt: string;
+		description: string;
 	};
 
 	type ReviewQueue = {
@@ -28,6 +25,7 @@
 		pendingCount: number;
 		queueType: ReviewQueueType;
 		color: string;
+		description: string;
 	};
 
 	type Reviewer = { name: string; roleLabel: string };
@@ -63,9 +61,23 @@
 		}
 	});
 
-	function removePipeline(id: string) {
+	let pipelineToDelete = $state<{ id: string; name: string } | null>(null);
+
+	let detailItem = $state<
+		| { kind: 'pipeline'; item: OwnedPipeline }
+		| { kind: 'queue'; item: ReviewQueue }
+		| null
+	>(null);
+
+	function requestRemovePipeline(id: string, name: string) {
+		pipelineToDelete = { id, name };
+	}
+
+	function confirmRemovePipeline() {
+		if (!pipelineToDelete) return;
 		// TODO: chiamata reale di cancellazione/archiviazione pipeline
-		ownedPipelines = ownedPipelines.filter((p) => p.id !== id);
+		ownedPipelines = ownedPipelines.filter((p) => p.id !== pipelineToDelete!.id);
+		pipelineToDelete = null;
 	}
 </script>
 
@@ -88,21 +100,41 @@
 			<div class="rows">
 				{#each ownedPipelines as pipeline (pipeline.id)}
 					<div class="row">
-						<div class="row-icon" style="background:{pipeline.color}"></div>
+						<button
+							class="row-icon"
+							type="button"
+							style="background:{pipelineStatusColor(pipeline.status)}"
+							aria-label={pipeline.name}
+							onclick={() => (detailItem = { kind: 'pipeline', item: pipeline })}
+						></button>
 						<div class="row-info">
 							<div class="row-name">{pipeline.name}</div>
 							<div class="row-meta">
 								{pipelineStatusLabel(pipeline.status)} · {phaseNumberLabel(pipeline.phaseNumber)} · {pipelinePhaseLabel(
 									pipeline.phaseType
-								)} — {updatedDaysAgoLabel(pipeline.updatedDaysAgo)}
+								)} — {updatedAtLabel(pipeline.updatedAt)}
 							</div>
 						</div>
-						<button class="secondary-btn" type="button">{m.home_resume()}</button>
+						<button
+							class="secondary-btn"
+							type="button"
+							onclick={() => goto(`/pipeline/${pipeline.id}`)}
+						>
+							{m.home_resume()}
+						</button>
 						<button
 							class="icon-btn"
 							type="button"
+							aria-label={m.home_manage_reviewers_aria()}
+							onclick={() => goto(`/pipeline/${pipeline.id}/reviewers`)}
+						>
+							👤
+						</button>
+						<button
+							class="icon-btn danger"
+							type="button"
 							aria-label={m.home_remove_pipeline_aria()}
-							onclick={() => removePipeline(pipeline.id)}
+							onclick={() => requestRemovePipeline(pipeline.id, pipeline.name)}
 						>
 							✕
 						</button>
@@ -127,7 +159,13 @@
 			<div class="rows">
 				{#each reviewPipelines as queue (queue.id)}
 					<div class="row">
-						<div class="row-icon" style="background:{queue.color}"></div>
+						<button
+							class="row-icon"
+							type="button"
+							style="background:{queue.color}"
+							aria-label={queue.name}
+							onclick={() => (detailItem = { kind: 'queue', item: queue })}
+						></button>
 						<div class="row-info">
 							<div class="row-name">{queue.name}</div>
 							<div class="row-meta">
@@ -148,6 +186,39 @@
 			<p class="status-text">{m.home_empty_state()}</p>
 		</div>
 	{/if}
+{/if}
+
+{#if pipelineToDelete}
+	<ConfirmDialog
+		title={m.home_delete_pipeline_title()}
+		message={m.home_delete_pipeline_message({ name: pipelineToDelete.name })}
+		confirmLabel={m.home_delete_pipeline_confirm()}
+		danger
+		onConfirm={confirmRemovePipeline}
+		onCancel={() => (pipelineToDelete = null)}
+	/>
+{/if}
+
+{#if detailItem?.kind === 'pipeline'}
+	<DetailModal title={detailItem.item.name} onClose={() => (detailItem = null)}>
+		<p class="detail-description">{detailItem.item.description}</p>
+		<p class="detail-meta">
+			{pipelineStatusLabel(detailItem.item.status)} · {phaseNumberLabel(
+				detailItem.item.phaseNumber
+			)} · {pipelinePhaseLabel(detailItem.item.phaseType)} — {updatedAtLabel(
+				detailItem.item.updatedAt
+			)}
+		</p>
+	</DetailModal>
+{:else if detailItem?.kind === 'queue'}
+	<DetailModal title={detailItem.item.name} onClose={() => (detailItem = null)}>
+		<p class="detail-description">{detailItem.item.description}</p>
+		<p class="detail-meta">
+			{m.home_pending_tasks({ count: detailItem.item.pendingCount })} · {reviewQueueLabel(
+				detailItem.item.queueType
+			)}
+		</p>
+	</DetailModal>
 {/if}
 
 <style>
@@ -254,6 +325,25 @@
 		height: 36px;
 		border-radius: 50%;
 		flex-shrink: 0;
+		border: none;
+		padding: 0;
+		cursor: pointer;
+	}
+
+	.row-icon:hover {
+		outline: 2px solid #1e5c9c;
+		outline-offset: 2px;
+	}
+
+	.detail-description {
+		margin: 0 0 14px;
+		color: #1f2328;
+	}
+
+	.detail-meta {
+		margin: 0;
+		font-size: 13px;
+		color: #6b7280;
 	}
 
 	.row-info {
@@ -307,11 +397,16 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: #b91c1c;
+		color: #1f2328;
 		background: #ffffff;
 		border: 1px solid #d9d3c4;
 		border-radius: 8px;
 		cursor: pointer;
 		flex-shrink: 0;
+		font-size: 15px;
+	}
+
+	.icon-btn.danger {
+		color: #b91c1c;
 	}
 </style>

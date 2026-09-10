@@ -8,7 +8,8 @@ export type PipelineStatus =
 	| 'gate_passed'
 	| 'to_rerun'
 	| 'skipped'
-	| 'cancelled';
+	| 'cancelled'
+	| 'paused';
 
 export type PipelinePhaseType =
 	| 'distillation'
@@ -18,7 +19,8 @@ export type PipelinePhaseType =
 	| 'tool_use'
 	| 'evaluation'
 	| 'guardrails'
-	| 'population';
+	| 'population'
+	| 'deployment';
 
 export type ReviewQueueType = 'preference_dpo' | 'benchmark_validation';
 
@@ -32,13 +34,27 @@ export const PHASE_ORDER: PipelinePhaseType[] = [
 	'tool_use',
 	'evaluation',
 	'guardrails',
-	'population'
+	'population',
+	'deployment'
 ];
 
 export type ThresholdStatus = 'above' | 'at_limit' | 'below';
 
+// Vocabolario fisso delle metriche mostrabili per fase (dipende dal tipo di fase,
+// ma è comune a tutte le pipeline) — tradotto con metricTypeLabel() in domain/labels.ts.
+export type MetricType =
+	| 'model_compression'
+	| 'accuracy_loss'
+	| 'inference_latency'
+	| 'win_rate_vs_baseline_sft'
+	| 'expected_calibration_error'
+	| 'correct_abstention_rate'
+	| 'recall_at_10'
+	| 'win_rate_vs_human_reference'
+	| 'test_scenario_coverage';
+
 export type PhaseMetric = {
-	label: string; // nome della metrica, testo libero, NON tradotto (dominio-specifico)
+	type: MetricType;
 	value: string; // valore già formattato (es. "71%", "0.04"), NON tradotto
 	thresholdStatus: ThresholdStatus;
 };
@@ -47,11 +63,14 @@ export type PipelinePhaseDetail = {
 	index: number;
 	phaseType: PipelinePhaseType;
 	status: PipelineStatus;
-	title: string; // es. "Fine-tuning su casi reali" — testo libero, NON tradotto
-	// presenti solo quando status === 'in_progress'
+	// Il titolo NON è più un campo dati: si deriva sempre da phaseType con
+	// phaseTitleLabel() in domain/labels.ts, così è tradotto automaticamente.
+	// Quando status === 'in_progress', il progresso reale e lo stato "fine" (waiting/
+	// ready/in_progress/paused) si ottengono dal job associato via GET
+	// /api/pipelines/:id/phases/:index/job — non sono più campi di questo tipo.
+	// Anche "backend" non è più qui: è un'informazione di sistema, vedi lo store
+	// $lib/stores/backend.svelte.ts (endpoint /api/backend).
 	description?: string; // testo libero, NON tradotto
-	progressPercent?: number;
-	backend?: string; // testo libero, NON tradotto
 	estimatedMinutes?: number;
 	// presenti per fasi concluse (completed, gate_passed, errored, ecc.)
 	metrics?: PhaseMetric[];
@@ -62,4 +81,17 @@ export type PipelineDetail = {
 	name: string;
 	currentPhaseIndex: number;
 	phases: PipelinePhaseDetail[];
+};
+
+// Fasi computazionalmente pesanti: prima di avviarle (rerun o avanzamento) si chiede
+// all'utente dove eseguirle (locale vs cloud), mostrando tempo stimato e costo cloud.
+export const HEAVY_PHASE_TYPES: PipelinePhaseType[] = ['fine_tuning', 'rlhf_dpo'];
+
+export type ComputeLocation = 'local' | 'cloud';
+
+export type ComputeEstimate = {
+	localAvailable: boolean; // false se il backend non ha una GPU: si forza il cloud
+	localEstimatedMinutes: number;
+	cloudEstimatedMinutes: number;
+	cloudCostEstimate: string; // già formattato (es. "4,20 €"), NON tradotto — è una valuta/importo
 };

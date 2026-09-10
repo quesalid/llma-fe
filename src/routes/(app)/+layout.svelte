@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { backend } from '$lib/stores/backend.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 
 	let { children } = $props();
@@ -9,7 +10,9 @@
 	onMount(() => {
 		if (!auth.isLoggedIn) {
 			goto('/login');
+			return;
 		}
+		backend.load(auth.token);
 	});
 
 	function handleLogout() {

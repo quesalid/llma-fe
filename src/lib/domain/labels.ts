@@ -3,8 +3,10 @@ import type {
 	PipelineStatus,
 	PipelinePhaseType,
 	ReviewQueueType,
-	ThresholdStatus
+	ThresholdStatus,
+	MetricType
 } from './pipeline';
+import type { JobStatus, PluginType } from './job';
 import { daysSince } from '$lib/utils/time';
 
 export function pipelineStatusLabel(status: PipelineStatus): string {
@@ -29,6 +31,8 @@ export function pipelineStatusLabel(status: PipelineStatus): string {
 			return m.home_status_skipped();
 		case 'cancelled':
 			return m.home_status_cancelled();
+		case 'paused':
+			return m.home_status_paused();
 	}
 }
 
@@ -50,6 +54,33 @@ export function pipelinePhaseLabel(phase: PipelinePhaseType): string {
 			return m.phase_guardrails();
 		case 'population':
 			return m.phase_population();
+		case 'deployment':
+			return m.phase_deployment();
+	}
+}
+
+// Didascalia estesa per l'intestazione del pannello di dettaglio (es. "Fine-tuning su casi reali").
+// Deriva sempre da phaseType, quindi è tradotta automaticamente — non è più un campo dati.
+export function phaseTitleLabel(phase: PipelinePhaseType): string {
+	switch (phase) {
+		case 'distillation':
+			return m.phase_title_distillation();
+		case 'fine_tuning':
+			return m.phase_title_fine_tuning();
+		case 'rag':
+			return m.phase_title_rag();
+		case 'rlhf_dpo':
+			return m.phase_title_rlhf_dpo();
+		case 'tool_use':
+			return m.phase_title_tool_use();
+		case 'evaluation':
+			return m.phase_title_evaluation();
+		case 'guardrails':
+			return m.phase_title_guardrails();
+		case 'population':
+			return m.phase_title_population();
+		case 'deployment':
+			return m.phase_title_deployment();
 	}
 }
 
@@ -81,6 +112,14 @@ export function estimatedTimeLabel(minutes: number): string {
 	return m.pipeline_estimated_time({ minutes });
 }
 
+// "~2h 10min" oppure "~8 min" — usata nel modale di scelta locale/cloud.
+export function computeDurationLabel(minutes: number): string {
+	if (minutes < 60) return m.compute_duration_minutes({ minutes });
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	return m.compute_duration_hours_minutes({ hours, minutes: rest });
+}
+
 export function thresholdStatusLabel(status: ThresholdStatus): string {
 	switch (status) {
 		case 'above':
@@ -89,6 +128,71 @@ export function thresholdStatusLabel(status: ThresholdStatus): string {
 			return m.threshold_at_limit();
 		case 'below':
 			return m.threshold_below();
+	}
+}
+
+export function metricTypeLabel(type: MetricType): string {
+	switch (type) {
+		case 'model_compression':
+			return m.metric_model_compression();
+		case 'accuracy_loss':
+			return m.metric_accuracy_loss();
+		case 'inference_latency':
+			return m.metric_inference_latency();
+		case 'win_rate_vs_baseline_sft':
+			return m.metric_win_rate_vs_baseline_sft();
+		case 'expected_calibration_error':
+			return m.metric_expected_calibration_error();
+		case 'correct_abstention_rate':
+			return m.metric_correct_abstention_rate();
+		case 'recall_at_10':
+			return m.metric_recall_at_10();
+		case 'win_rate_vs_human_reference':
+			return m.metric_win_rate_vs_human_reference();
+		case 'test_scenario_coverage':
+			return m.metric_test_scenario_coverage();
+	}
+}
+
+export function jobStatusLabel(status: JobStatus): string {
+	switch (status) {
+		case 'waiting':
+			return m.job_status_waiting();
+		case 'paused':
+			return m.job_status_paused();
+		case 'ready':
+			return m.job_status_ready();
+		case 'in_progress':
+			return m.job_status_in_progress();
+		case 'completed':
+			return m.job_status_completed();
+		case 'errored':
+			return m.job_status_errored();
+		case 'archived':
+			return m.job_status_archived();
+	}
+}
+
+export function pluginTypeLabel(type: PluginType): string {
+	switch (type) {
+		case 'distillation':
+			return m.plugin_distillation();
+		case 'rag':
+			return m.plugin_rag();
+		case 'finetune_lora':
+			return m.plugin_finetune_lora();
+		case 'dpo':
+			return m.plugin_dpo();
+		case 'tool_use':
+			return m.plugin_tool_use();
+		case 'evaluation':
+			return m.plugin_evaluation();
+		case 'guardrails':
+			return m.plugin_guardrails();
+		case 'population':
+			return m.plugin_population();
+		case 'deployment':
+			return m.plugin_deployment();
 	}
 }
 

@@ -4,9 +4,15 @@ import type {
 	PipelinePhaseType,
 	ReviewQueueType,
 	PipelinePhaseDetail,
-	PipelineDetail
+	PipelineDetail,
+	MetricType,
+	ThresholdStatus,
+	PhaseMetric,
+	ComputeLocation
 } from '$lib/domain/pipeline';
-import { PHASE_ORDER } from '$lib/domain/pipeline';
+import { PHASE_ORDER, HEAVY_PHASE_TYPES } from '$lib/domain/pipeline';
+import type { JobDetail } from '$lib/domain/job';
+import { PHASE_TO_PLUGIN } from '$lib/domain/job';
 
 // Helper solo per popolare il mock con date relative a "adesso" invece di valori assoluti fissi.
 function daysAgoIso(days: number): string {
@@ -186,10 +192,9 @@ const pipelineReviewers = new Map<string, PipelineReviewer[]>([
 function buildPhase(
 	index: number,
 	status: PipelineStatus,
-	title: string,
 	extra: Partial<PipelinePhaseDetail> = {}
 ): PipelinePhaseDetail {
-	return { index, phaseType: PHASE_ORDER[index], status, title, ...extra };
+	return { index, phaseType: PHASE_ORDER[index], status, ...extra };
 }
 
 const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
@@ -200,26 +205,27 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			name: 'assistente-clienti-retail',
 			currentPhaseIndex: 1,
 			phases: [
-				buildPhase(0, 'completed', 'Distillazione del modello base', {
+				buildPhase(0, 'completed', {
 					metrics: [
-						{ label: 'Compressione dimensione modello', value: '4.2x', thresholdStatus: 'above' },
-						{ label: 'Perdita di accuratezza', value: '1.8%', thresholdStatus: 'above' },
-						{ label: 'Latenza di inferenza', value: '120ms', thresholdStatus: 'at_limit' }
+						{ type: 'model_compression', value: '4.2x', thresholdStatus: 'above' },
+						{ type: 'accuracy_loss', value: '1.8%', thresholdStatus: 'above' },
+						{ type: 'inference_latency', value: '120ms', thresholdStatus: 'at_limit' }
 					]
 				}),
-				buildPhase(1, 'gate_passed', 'Fine-tuning su casi reali', {
+				buildPhase(1, 'gate_passed', {
 					metrics: [
-						{ label: 'Win rate vs baseline SFT', value: '71%', thresholdStatus: 'above' },
-						{ label: 'Expected calibration error', value: '0.04', thresholdStatus: 'above' },
-						{ label: 'Tasso di astensione corretta', value: '88%', thresholdStatus: 'at_limit' }
+						{ type: 'win_rate_vs_baseline_sft', value: '71%', thresholdStatus: 'above' },
+						{ type: 'expected_calibration_error', value: '0.04', thresholdStatus: 'above' },
+						{ type: 'correct_abstention_rate', value: '88%', thresholdStatus: 'at_limit' }
 					]
 				}),
-				buildPhase(2, 'todo', 'Retrieval augmented generation'),
-				buildPhase(3, 'todo', 'Ottimizzazione delle preferenze'),
-				buildPhase(4, 'todo', 'Uso di strumenti esterni'),
-				buildPhase(5, 'todo', 'Valutazione su benchmark'),
-				buildPhase(6, 'todo', 'Guardrail di sicurezza'),
-				buildPhase(7, 'todo', 'Popolazione in produzione')
+				buildPhase(2, 'todo'),
+				buildPhase(3, 'todo'),
+				buildPhase(4, 'todo'),
+				buildPhase(5, 'todo'),
+				buildPhase(6, 'todo'),
+				buildPhase(7, 'todo'),
+				buildPhase(8, 'todo')
 			]
 		}
 	],
@@ -230,22 +236,23 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			name: 'assistente-normativa-v3',
 			currentPhaseIndex: 3,
 			phases: [
-				buildPhase(0, 'completed', 'Distillazione del modello base', {
-					metrics: [{ label: 'Compressione dimensione modello', value: '3.9x', thresholdStatus: 'above' }]
+				buildPhase(0, 'completed', {
+					metrics: [{ type: 'model_compression', value: '3.9x', thresholdStatus: 'above' }]
 				}),
-				buildPhase(1, 'completed', 'Fine-tuning su documenti normativi', {
-					metrics: [{ label: 'Win rate vs baseline SFT', value: '76%', thresholdStatus: 'above' }]
+				buildPhase(1, 'completed', {
+					metrics: [{ type: 'win_rate_vs_baseline_sft', value: '76%', thresholdStatus: 'above' }]
 				}),
-				buildPhase(2, 'completed', 'Retrieval su corpus normativo', {
-					metrics: [{ label: 'Recall@10', value: '0.91', thresholdStatus: 'above' }]
+				buildPhase(2, 'completed', {
+					metrics: [{ type: 'recall_at_10', value: '0.91', thresholdStatus: 'above' }]
 				}),
-				buildPhase(3, 'invalidated', 'Ottimizzazione delle preferenze (DPO)', {
-					metrics: [{ label: 'Win rate vs riferimento umano', value: '52%', thresholdStatus: 'below' }]
+				buildPhase(3, 'invalidated', {
+					metrics: [{ type: 'win_rate_vs_human_reference', value: '52%', thresholdStatus: 'below' }]
 				}),
-				buildPhase(4, 'todo', 'Uso di strumenti esterni'),
-				buildPhase(5, 'todo', 'Valutazione su benchmark'),
-				buildPhase(6, 'todo', 'Guardrail di sicurezza'),
-				buildPhase(7, 'todo', 'Popolazione in produzione')
+				buildPhase(4, 'todo'),
+				buildPhase(5, 'todo'),
+				buildPhase(6, 'todo'),
+				buildPhase(7, 'todo'),
+				buildPhase(8, 'todo')
 			]
 		}
 	],
@@ -256,20 +263,212 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			name: 'chatbot-hr-interno',
 			currentPhaseIndex: 5,
 			phases: [
-				buildPhase(0, 'completed', 'Distillazione del modello base'),
-				buildPhase(1, 'completed', 'Fine-tuning su documenti HR'),
-				buildPhase(2, 'completed', 'Retrieval sulla knowledge base HR'),
-				buildPhase(3, 'completed', 'Ottimizzazione delle preferenze'),
-				buildPhase(4, 'completed', 'Uso di strumenti esterni'),
-				buildPhase(5, 'errored', 'Valutazione su benchmark interno', {
-					metrics: [{ label: 'Copertura scenari di test', value: '64%', thresholdStatus: 'below' }]
+				buildPhase(0, 'completed',{
+					metrics: [
+						{ type: 'model_compression', value: '4.2x', thresholdStatus: 'above' },
+						{ type: 'accuracy_loss', value: '1.8%', thresholdStatus: 'above' },
+						{ type: 'inference_latency', value: '120ms', thresholdStatus: 'at_limit' }
+					]
 				}),
-				buildPhase(6, 'todo', 'Guardrail di sicurezza'),
-				buildPhase(7, 'todo', 'Popolazione in produzione')
+				buildPhase(1, 'completed',{
+					metrics: [{ type: 'win_rate_vs_baseline_sft', value: '76%', thresholdStatus: 'above' }]
+				}),
+				buildPhase(2, 'completed', {
+					metrics: [{ type: 'recall_at_10', value: '0.91', thresholdStatus: 'above' }]
+				}),
+				buildPhase(3, 'completed', {
+					metrics: [{ type: 'win_rate_vs_human_reference', value: '62%', thresholdStatus: 'above' }]
+				}),
+				buildPhase(4, 'completed', {
+					metrics: [{ type: 'test_scenario_coverage', value: '65%', thresholdStatus: 'above' }]
+				}),
+				buildPhase(5, 'errored', {
+					metrics: [{ type: 'test_scenario_coverage', value: '64%', thresholdStatus: 'below' }]
+				}),
+				buildPhase(6, 'todo'),
+				buildPhase(7, 'todo'),
+				buildPhase(8, 'todo')
 			]
 		}
 	]
 ]);
+
+// --- Job asincroni per fase (vedi $lib/domain/job.ts per la macchina a stati) ---
+
+// chiave "pipelineId::phaseIndex" -> storia completa dei job per quella fase
+// (in ordine di creazione; l'ultimo non-archiviato è il job "corrente").
+const PHASE_JOBS = new Map<string, JobDetail[]>();
+
+function jobsKey(pipelineId: string, phaseIndex: number): string {
+	return `${pipelineId}::${phaseIndex}`;
+}
+
+function getCurrentJob(pipelineId: string, phaseIndex: number): JobDetail | null {
+	const list = PHASE_JOBS.get(jobsKey(pipelineId, phaseIndex)) ?? [];
+	const current = [...list].reverse().find((j) => j.status !== 'archived');
+	return current ?? null;
+}
+
+function archiveCurrentJob(pipelineId: string, phaseIndex: number): void {
+	const current = getCurrentJob(pipelineId, phaseIndex);
+	if (current) current.status = 'archived';
+}
+
+let jobIdCounter = 0;
+
+function createJob(
+	pipelineId: string,
+	phaseIndex: number,
+	phaseType: PipelinePhaseType,
+	location?: ComputeLocation
+): JobDetail {
+	archiveCurrentJob(pipelineId, phaseIndex);
+
+	const job: JobDetail = {
+		id: `job-${++jobIdCounter}-${Date.now()}`,
+		name: `${phaseType} run`,
+		status: 'waiting',
+		pluginType: PHASE_TO_PLUGIN[phaseType],
+		progressPercent: 0,
+		pipelineId,
+		phaseIndex,
+		location
+	};
+
+	const key = jobsKey(pipelineId, phaseIndex);
+	const list = PHASE_JOBS.get(key) ?? [];
+	list.push(job);
+	PHASE_JOBS.set(key, list);
+
+	return job;
+}
+
+// Simula il backend: fa avanzare autonomamente i job nel tempo, indipendentemente
+// dalle richieste del client — esattamente come farebbe un vero backend asincrono.
+// Il client se ne accorge solo facendo polling su GET .../job.
+// --- Generazione di metriche finte al completamento di un job (demo) ---
+
+// Quali metriche mostrare per ciascun tipo di fase. Alcune fasi (rag, tool_use,
+// evaluation, guardrails, population, deployment) non hanno ancora una metrica
+// dedicata nel vocabolario di MetricType — riusano quelle più vicine per ora;
+// se vuoi metriche più precise per queste fasi, ampliamo MetricType.
+const PHASE_METRIC_TYPES: Record<PipelinePhaseType, MetricType[]> = {
+	distillation: ['model_compression', 'accuracy_loss', 'inference_latency'],
+	fine_tuning: ['win_rate_vs_baseline_sft', 'expected_calibration_error', 'correct_abstention_rate'],
+	rag: ['recall_at_10'],
+	rlhf_dpo: ['win_rate_vs_human_reference'],
+	tool_use: ['test_scenario_coverage'],
+	evaluation: ['test_scenario_coverage'],
+	guardrails: ['test_scenario_coverage'],
+	population: ['test_scenario_coverage'],
+	deployment: ['test_scenario_coverage']
+};
+
+function randomBetween(min: number, max: number): number {
+	return min + Math.random() * (max - min);
+}
+
+function fakeMetricValue(type: MetricType): { value: string; thresholdStatus: ThresholdStatus } {
+	switch (type) {
+		case 'model_compression': {
+			const x = randomBetween(3, 5);
+			return { value: `${x.toFixed(1)}x`, thresholdStatus: 'above' };
+		}
+		case 'accuracy_loss': {
+			const x = randomBetween(1, 3);
+			return { value: `${x.toFixed(1)}%`, thresholdStatus: x < 2.5 ? 'above' : 'at_limit' };
+		}
+		case 'inference_latency': {
+			const x = Math.round(randomBetween(80, 160));
+			return { value: `${x}ms`, thresholdStatus: x < 130 ? 'above' : 'at_limit' };
+		}
+		case 'win_rate_vs_baseline_sft': {
+			const x = Math.round(randomBetween(60, 85));
+			return { value: `${x}%`, thresholdStatus: x >= 70 ? 'above' : 'at_limit' };
+		}
+		case 'expected_calibration_error': {
+			const x = randomBetween(0.01, 0.08);
+			return { value: x.toFixed(2), thresholdStatus: x < 0.05 ? 'above' : 'at_limit' };
+		}
+		case 'correct_abstention_rate': {
+			const x = Math.round(randomBetween(75, 95));
+			return { value: `${x}%`, thresholdStatus: x >= 90 ? 'above' : 'at_limit' };
+		}
+		case 'recall_at_10': {
+			const x = randomBetween(0.75, 0.95);
+			return { value: x.toFixed(2), thresholdStatus: x >= 0.85 ? 'above' : 'at_limit' };
+		}
+		case 'win_rate_vs_human_reference': {
+			const x = Math.round(randomBetween(45, 75));
+			return { value: `${x}%`, thresholdStatus: x >= 60 ? 'above' : x >= 50 ? 'at_limit' : 'below' };
+		}
+		case 'test_scenario_coverage': {
+			const x = Math.round(randomBetween(60, 95));
+			return { value: `${x}%`, thresholdStatus: x >= 85 ? 'above' : x >= 70 ? 'at_limit' : 'below' };
+		}
+	}
+}
+
+function generateFakeMetrics(phaseType: PipelinePhaseType): PhaseMetric[] {
+	return PHASE_METRIC_TYPES[phaseType].map((type) => ({ type, ...fakeMetricValue(type) }));
+}
+
+function tickJobs(): void {
+	for (const list of PHASE_JOBS.values()) {
+		const job = [...list].reverse().find((j) => j.status !== 'archived');
+		if (!job) continue;
+
+		if (job.status === 'waiting') {
+			job.status = 'ready';
+		} else if (job.status === 'ready') {
+			job.status = 'in_progress';
+			// Non azzeriamo progressPercent qui: se il job era stato interrotto durante
+			// l'esecuzione e poi ripreso, deve ripartire da dove si era fermato, non da zero.
+			if (job.progressPercent === undefined) job.progressPercent = 0;
+		} else if (job.status === 'in_progress') {
+			job.progressPercent = Math.min(100, (job.progressPercent ?? 0) + 20);
+			if (job.progressPercent >= 100) {
+				job.status = 'completed';
+
+				// Il job è finito: simuliamo la valutazione del gate, aggiorniamo la fase
+				// e generiamo metriche finte coerenti col tipo di fase.
+				const detail = PIPELINE_DETAILS.get(job.pipelineId);
+				const phase = detail?.phases[job.phaseIndex];
+				if (phase) {
+					phase.status = 'gate_passed';
+					phase.metrics = generateFakeMetrics(phase.phaseType);
+				}
+			}
+		}
+		// 'paused', 'completed', 'errored', 'archived' -> nessuna transizione automatica.
+	}
+}
+
+// Guardia contro interval duplicati in caso di HMR (Vite ricarica il modulo in dev).
+const g = globalThis as unknown as { __pipelineJobsInterval?: ReturnType<typeof setInterval> };
+if (g.__pipelineJobsInterval) clearInterval(g.__pipelineJobsInterval);
+g.__pipelineJobsInterval = setInterval(tickJobs, 2500);
+
+/**
+* End point dal documento Specifica_Tecnico_Funzionale_vX_Y_HLD_pipeline_LLM.docx
+* POST /login						Autenticazione utente								    public
+* GET /backend						Informazioni sul backend								public
+* POST /pipelines					Crea pipeline / avvia wizard							admin
+* POST /pipelines/{id}/corpus		Upload corpus/documenti; crea dataset versionato		admin
+* GET /pipelines					Elenco pipeline autorizzate								admin
+* GET /pipelines/{id}				Dettagli pipeline										admin
+*/
+// Fonte unica per le info del backend — usata sia da /api/backend che dalla stima
+// di calcolo locale/cloud. Cambia gpuAvailable a false per simulare un backend senza GPU.
+const BACKEND_INFO = {
+	version: '1.0.0',
+	status: 'ok',
+	gpuAvailable: false,
+	gpuType: 'NVIDIA A100',
+	gpuMemorySize: '40GB',
+	ramSize: '64GB',
+	diskSize: '1TB'
+};
 
 export const handlers = [
 	http.post('/api/login', async ({ request }) => {
@@ -294,6 +493,19 @@ export const handlers = [
 				isAdmin: user.isAdmin,
 				isReviewer: user.isReviewer
 			}
+		});
+	}),
+
+	http.get('/api/backend', async () => {
+		await delay(200);
+		return HttpResponse.json({
+			version: BACKEND_INFO.version,
+			status: BACKEND_INFO.status,
+			GPU: BACKEND_INFO.gpuAvailable ? 'available' : 'unavailable',
+			GPU_type: BACKEND_INFO.gpuType,
+			GPU_memory_size: BACKEND_INFO.gpuMemorySize,
+			RAM_size: BACKEND_INFO.ramSize,
+			Disk_size: BACKEND_INFO.diskSize
 		});
 	}),
 
@@ -389,11 +601,37 @@ export const handlers = [
 		return HttpResponse.json(detail);
 	}),
 
-	http.post('/api/pipelines/:id/phases/:index/rerun', async ({ params }) => {
+	// --- Stima calcolo locale/cloud per le fasi pesanti (fine_tuning, rlhf_dpo) ---
+
+	http.get('/api/pipelines/:id/phases/:index/compute-estimate', async ({ params }) => {
+		await delay(300);
+		const id = params.id as string;
+		const index = Number(params.index);
+		const detail = PIPELINE_DETAILS.get(id);
+		const phase = detail?.phases[index];
+
+		if (!phase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+		const estimates: Partial<Record<PipelinePhaseType, { local: number; cloud: number; cost: string }>> = {
+			fine_tuning: { local: 130, cloud: 8, cost: '4,20 €' },
+			rlhf_dpo: { local: 100, cloud: 6, cost: '3,50 €' }
+		};
+		const e = estimates[phase.phaseType] ?? { local: 90, cloud: 10, cost: '3,00 €' };
+
+		return HttpResponse.json({
+			localAvailable: BACKEND_INFO.gpuAvailable,
+			localEstimatedMinutes: e.local,
+			cloudEstimatedMinutes: e.cloud,
+			cloudCostEstimate: e.cost
+		});
+	}),
+
+	http.post('/api/pipelines/:id/phases/:index/rerun', async ({ params, request }) => {
 		await delay(500);
 		const id = params.id as string;
 		const index = Number(params.index);
 		const detail = PIPELINE_DETAILS.get(id);
+		const body = (await request.json().catch(() => ({}))) as { location?: ComputeLocation };
 
 		if (!detail || !detail.phases[index]) {
 			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
@@ -402,20 +640,18 @@ export const handlers = [
 		detail.phases[index] = {
 			...detail.phases[index],
 			status: 'in_progress',
-			progressPercent: 5,
-			backend: 'Cloud · GPU A100',
 			estimatedMinutes: 30,
 			metrics: undefined
 		};
+		createJob(id, index, detail.phases[index].phaseType, body.location);
 
 		// Tutto ciò che veniva dopo questa fase non è più valido: si ricomincia da qui.
 		for (let i = index + 1; i < detail.phases.length; i++) {
+			archiveCurrentJob(id, i);
 			detail.phases[i] = {
 				...detail.phases[i],
 				status: 'invalidated',
 				metrics: undefined,
-				progressPercent: undefined,
-				backend: undefined,
 				estimatedMinutes: undefined
 			};
 		}
@@ -425,11 +661,12 @@ export const handlers = [
 		return HttpResponse.json(detail);
 	}),
 
-	http.post('/api/pipelines/:id/phases/:index/advance', async ({ params }) => {
+	http.post('/api/pipelines/:id/phases/:index/advance', async ({ params, request }) => {
 		await delay(500);
 		const id = params.id as string;
 		const index = Number(params.index);
 		const detail = PIPELINE_DETAILS.get(id);
+		const body = (await request.json().catch(() => ({}))) as { location?: ComputeLocation };
 
 		if (!detail || !detail.phases[index]) {
 			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
@@ -446,14 +683,61 @@ export const handlers = [
 			detail.phases[nextIndex] = {
 				...detail.phases[nextIndex],
 				status: 'in_progress',
-				progressPercent: 5,
-				backend: 'Cloud · GPU A100',
 				estimatedMinutes: 25
 			};
+			createJob(id, nextIndex, detail.phases[nextIndex].phaseType, body.location);
 			detail.currentPhaseIndex = nextIndex;
 		}
 
 		return HttpResponse.json(detail);
+	}),
+
+	// --- Job della fase corrente: lettura + azioni utente consentite dalla macchina a stati ---
+
+	http.get('/api/pipelines/:id/phases/:index/job', async ({ params }) => {
+		await delay(200);
+		const id = params.id as string;
+		const index = Number(params.index);
+		const job = getCurrentJob(id, index);
+		return HttpResponse.json({ job });
+	}),
+
+	http.post('/api/pipelines/:id/phases/:index/job/pause', async ({ params }) => {
+		await delay(300);
+		const id = params.id as string;
+		const index = Number(params.index);
+		const job = getCurrentJob(id, index);
+
+		if (!job) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		if (job.status !== 'waiting' && job.status !== 'in_progress') {
+			return HttpResponse.json({ error: 'INVALID_TRANSITION' }, { status: 409 });
+		}
+
+		job.status = 'paused';
+
+		const phase = PIPELINE_DETAILS.get(id)?.phases[index];
+		if (phase) phase.status = 'paused';
+
+		return HttpResponse.json({ job });
+	}),
+
+	http.post('/api/pipelines/:id/phases/:index/job/resume', async ({ params }) => {
+		await delay(300);
+		const id = params.id as string;
+		const index = Number(params.index);
+		const job = getCurrentJob(id, index);
+
+		if (!job) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		if (job.status !== 'paused') {
+			return HttpResponse.json({ error: 'INVALID_TRANSITION' }, { status: 409 });
+		}
+
+		job.status = 'ready';
+
+		const phase = PIPELINE_DETAILS.get(id)?.phases[index];
+		if (phase) phase.status = 'in_progress';
+
+		return HttpResponse.json({ job });
 	})
 
 	// Aggiungi qui altri endpoint man mano che sviluppi il resto della UI.

@@ -1,4 +1,5 @@
 import type { PipelineStatus, ThresholdStatus } from './pipeline';
+import type { JobStatus } from './job';
 
 // Colori NON tradotti (non passano da Paraglide) — sono presentazione, non testo.
 // Raggruppati per famiglia semantica: verde = successo, rosso = fallimento/scarto,
@@ -25,6 +26,8 @@ export function pipelineStatusColor(status: PipelineStatus): string {
 			return '#f5d4d9';
 		case 'invalidated':
 			return '#eab0ba';
+		case 'paused':
+			return '#f3d9a4';
 	}
 }
 
@@ -48,5 +51,25 @@ export function thresholdStatusTextColor(status: ThresholdStatus): string {
 			return '#8a5a1f';
 		case 'below':
 			return '#b91c1c';
+	}
+}
+
+// Stessa palette semantica applicata allo stato dei job asincroni.
+export function jobStatusColor(status: JobStatus): string {
+	switch (status) {
+		case 'waiting':
+			return '#e2ded2';
+		case 'ready':
+			return '#e3d6f5';
+		case 'in_progress':
+			return '#cfe0f5';
+		case 'paused':
+			return '#f3d9a4';
+		case 'completed':
+			return '#a8dab5';
+		case 'errored':
+			return '#f5d4d9';
+		case 'archived':
+			return '#d9d3c4';
 	}
 }

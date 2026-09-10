@@ -2,19 +2,29 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { backend } from '$lib/stores/backend.svelte';
 	import * as m from '$lib/paraglide/messages.js';
-	import type { PipelineDetail, PipelinePhaseDetail } from '$lib/domain/pipeline';
+	import type { PipelineDetail, PipelinePhaseDetail, ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
+	import { HEAVY_PHASE_TYPES } from '$lib/domain/pipeline';
+	import type { JobDetail } from '$lib/domain/job';
 	import {
 		phaseIndexLabel,
 		phaseNumberLabel,
-		pipelineStatusLabel,
+		phaseTitleLabel,
 		estimatedTimeLabel,
 		thresholdStatusLabel,
+		metricTypeLabel,
 		phaseResultTitle,
-		phaseResultMessage
+		phaseResultMessage,
+		jobStatusLabel
 	} from '$lib/domain/labels';
-	import { pipelineStatusColor, thresholdStatusColor, thresholdStatusTextColor } from '$lib/domain/colors';
+	import {
+		pipelineStatusColor,
+		thresholdStatusColor,
+		thresholdStatusTextColor
+	} from '$lib/domain/colors';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
 
 	const pipelineId = page.params.id;
 
@@ -22,7 +32,17 @@
 	let loading = $state(true);
 	let error = $state('');
 	let selectedIndex = $state(0);
+
 	let rerunTarget = $state<PipelinePhaseDetail | null>(null);
+	let pauseConfirmPending = $state(false);
+	let computeChoicePending = $state<{
+		kind: 'rerun' | 'advance';
+		actionIndex: number;
+		startPhase: PipelinePhaseDetail;
+	} | null>(null);
+	let computeEstimate = $state<ComputeEstimate | null>(null);
+	let currentJob = $state<JobDetail | null>(null);
+	let jobActionPending = $state(false);
 
 	async function loadDetail() {
 		loading = true;
@@ -46,6 +66,7 @@
 	}
 
 	loadDetail();
+	backend.load(auth.token);
 
 	function selectPhase(phase: PipelinePhaseDetail) {
 		if (!pipeline) return;
@@ -60,6 +81,8 @@
 				return '✓';
 			case 'in_progress':
 				return '▶';
+			case 'paused':
+				return '⏸';
 			case 'errored':
 			case 'cancelled':
 			case 'invalidated':
@@ -79,15 +102,16 @@
 		rerunTarget = phase;
 	}
 
-	async function confirmRerun() {
-		if (!rerunTarget || !pipeline) return;
-		const index = rerunTarget.index;
-		rerunTarget = null;
-
+	async function doRerun(index: number, location?: ComputeLocation) {
+		if (!pipeline) return;
 		try {
 			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${index}/rerun`, {
 				method: 'POST',
-				headers: { Authorization: `Bearer ${auth.token}` }
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${auth.token}`
+				},
+				body: JSON.stringify({ location })
 			});
 			const data: PipelineDetail = await res.json();
 			pipeline = data;
@@ -97,12 +121,16 @@
 		}
 	}
 
-	async function advancePhase(phase: PipelinePhaseDetail) {
+	async function doAdvance(fromIndex: number, location?: ComputeLocation) {
 		if (!pipeline) return;
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${phase.index}/advance`, {
+			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${fromIndex}/advance`, {
 				method: 'POST',
-				headers: { Authorization: `Bearer ${auth.token}` }
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${auth.token}`
+				},
+				body: JSON.stringify({ location })
 			});
 			const data: PipelineDetail = await res.json();
 			pipeline = data;
@@ -112,7 +140,143 @@
 		}
 	}
 
+	async function openComputeChoice(
+		kind: 'rerun' | 'advance',
+		startPhase: PipelinePhaseDetail,
+		actionIndex: number
+	) {
+		try {
+			const res = await fetch(
+				`/api/pipelines/${pipelineId}/phases/${startPhase.index}/compute-estimate`,
+				{ headers: { Authorization: `Bearer ${auth.token}` } }
+			);
+			computeEstimate = await res.json();
+			computeChoicePending = { kind, actionIndex, startPhase };
+		} catch {
+			error = 'Impossibile calcolare la stima di esecuzione.';
+		}
+	}
+
+	function onComputeCancel() {
+		computeChoicePending = null;
+		computeEstimate = null;
+	}
+
+	async function onComputeConfirm(location: ComputeLocation) {
+		const pending = computeChoicePending;
+		computeChoicePending = null;
+		computeEstimate = null;
+		if (!pending) return;
+
+		if (pending.kind === 'rerun') {
+			await doRerun(pending.actionIndex, location);
+		} else {
+			await doAdvance(pending.actionIndex, location);
+		}
+	}
+
+	async function confirmRerun() {
+		if (!rerunTarget || !pipeline) return;
+		const phase = rerunTarget;
+		rerunTarget = null;
+
+		if (HEAVY_PHASE_TYPES.includes(phase.phaseType)) {
+			openComputeChoice('rerun', phase, phase.index);
+		} else {
+			doRerun(phase.index);
+		}
+	}
+
+	async function advancePhase(phase: PipelinePhaseDetail) {
+		if (!pipeline) return;
+		const nextPhase = pipeline.phases[phase.index + 1];
+
+		if (nextPhase && HEAVY_PHASE_TYPES.includes(nextPhase.phaseType)) {
+			openComputeChoice('advance', nextPhase, phase.index);
+		} else {
+			doAdvance(phase.index);
+		}
+	}
+
 	let selectedPhase = $derived(pipeline?.phases[selectedIndex] ?? null);
+
+	async function fetchCurrentJob(phaseIndex: number) {
+		try {
+			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${phaseIndex}/job`, {
+				headers: { Authorization: `Bearer ${auth.token}` }
+			});
+			const data = await res.json();
+			currentJob = data.job ?? null;
+
+			// Il job ha finito ed è stato valutato il gate: la fase è cambiata sotto i piedi
+			// del polling (lo stato non arriva su questo endpoint) — ricarichiamo il dettaglio
+			// per riflettere subito il nuovo stato (es. passaggio a 'gate_passed').
+			if (currentJob?.status === 'completed' || currentJob?.status === 'errored') {
+				await loadDetail();
+			}
+		} catch {
+			// Silenzioso: un polling fallito non deve interrompere la UI, si ritenta al prossimo giro.
+		}
+	}
+
+	// Polling: mentre la fase selezionata è 'in_progress', interroga lo stato del job
+	// ogni 2s per riflettere aggiornamenti che avvengono lato backend indipendentemente
+	// dall'utente (esattamente il meccanismo richiesto dalla natura asincrona dei job).
+	$effect(() => {
+		const isActive =
+			selectedPhase?.status === 'in_progress' || selectedPhase?.status === 'paused';
+		if (!selectedPhase || !isActive) {
+			currentJob = null;
+			return;
+		}
+
+		const phaseIndex = selectedPhase.index;
+		fetchCurrentJob(phaseIndex);
+		const interval = setInterval(() => fetchCurrentJob(phaseIndex), 2000);
+
+		return () => clearInterval(interval);
+	});
+
+	function requestPauseJob() {
+		pauseConfirmPending = true;
+	}
+
+	async function confirmPauseJob() {
+		pauseConfirmPending = false;
+		if (!selectedPhase || !currentJob || !pipeline) return;
+		jobActionPending = true;
+		try {
+			const res = await fetch(
+				`/api/pipelines/${pipelineId}/phases/${selectedPhase.index}/job/pause`,
+				{ method: 'POST', headers: { Authorization: `Bearer ${auth.token}` } }
+			);
+			const data = await res.json();
+			if (res.ok) {
+				currentJob = data.job;
+				pipeline.phases[selectedPhase.index].status = 'paused';
+			}
+		} finally {
+			jobActionPending = false;
+		}
+	}
+
+	async function resumeJob() {
+		if (!selectedPhase || !currentJob || !pipeline) return;
+		jobActionPending = true;
+		try {
+			const res = await fetch(
+				`/api/pipelines/${pipelineId}/phases/${selectedPhase.index}/job/resume`,
+				{ method: 'POST', headers: { Authorization: `Bearer ${auth.token}` } }
+			);
+			const data = await res.json();
+			if (res.ok) {
+				currentJob = data.job;
+				pipeline.phases[selectedPhase.index].status = 'in_progress';
+			}
+		} finally {
+			jobActionPending = false;
+		}
+	}
 </script>
 
 <div class="page">
@@ -151,25 +315,27 @@
 
 			<div class="panel">
 				{#if selectedPhase}
-					{#if selectedPhase.status === 'in_progress'}
-						<h2>{phaseNumberLabel(selectedPhase.index)} · {selectedPhase.title}</h2>
+					{#if selectedPhase.status === 'in_progress' || selectedPhase.status === 'paused'}
+						<h2>{phaseNumberLabel(selectedPhase.index)} · {phaseTitleLabel(selectedPhase.phaseType)}</h2>
 						{#if selectedPhase.description}
 							<p class="subtitle">{selectedPhase.description}</p>
 						{/if}
 
 						<div class="progress-header">
-							<span>{pipelineStatusLabel(selectedPhase.status)}</span>
-							<span class="progress-percent">{selectedPhase.progressPercent ?? 0}%</span>
+							<span>{currentJob ? jobStatusLabel(currentJob.status) : '—'}</span>
+							<span class="progress-percent">{currentJob?.progressPercent ?? 0}%</span>
 						</div>
 						<div class="progress-track">
-							<div class="progress-fill" style="width:{selectedPhase.progressPercent ?? 0}%"></div>
+							<div class="progress-fill" style="width:{currentJob?.progressPercent ?? 0}%"></div>
 						</div>
 
 						<div class="info-boxes">
-							{#if selectedPhase.backend}
+							{#if backend.info}
 								<div class="info-box">
 									<div class="info-label">{m.pipeline_backend_label()}</div>
-									<div class="info-value">{selectedPhase.backend}</div>
+									<div class="info-value">
+										{backend.info.gpuType} · {backend.info.gpuMemorySize}
+									</div>
 								</div>
 							{/if}
 							{#if selectedPhase.estimatedMinutes !== undefined}
@@ -182,7 +348,25 @@
 
 						<div class="actions">
 							<button class="secondary-btn" type="button">{m.pipeline_show_details()}</button>
-							<button class="secondary-btn" type="button">{m.pipeline_interrupt()}</button>
+								{#if currentJob?.status === 'waiting' || currentJob?.status === 'in_progress'}
+								<button
+									class="secondary-btn"
+									type="button"
+									disabled={jobActionPending}
+									onclick={requestPauseJob}
+								>
+									{m.pipeline_pause_job()}
+								</button>
+							{:else if currentJob?.status === 'paused'}
+								<button
+									class="primary-btn"
+									type="button"
+									disabled={jobActionPending}
+									onclick={resumeJob}
+								>
+									{m.pipeline_resume_job()}
+								</button>
+							{/if}
 						</div>
 					{:else}
 						<div class="result-header">
@@ -192,7 +376,7 @@
 							<div>
 								<h2>{phaseResultTitle(selectedPhase.status)}</h2>
 								<p class="subtitle">
-									{phaseNumberLabel(selectedPhase.index)} · {selectedPhase.title}
+									{phaseNumberLabel(selectedPhase.index)} · {phaseTitleLabel(selectedPhase.phaseType)}
 								</p>
 							</div>
 						</div>
@@ -204,7 +388,7 @@
 							<div class="metrics">
 								{#each selectedPhase.metrics as metric}
 									<div class="metric-row">
-										<span class="metric-label">{metric.label}</span>
+										<span class="metric-label">{metricTypeLabel(metric.type)}</span>
 										<span class="metric-value">{metric.value}</span>
 										<span
 											class="metric-badge"
@@ -237,11 +421,33 @@
 {#if rerunTarget}
 	<ConfirmDialog
 		title={m.pipeline_rerun_confirm_title()}
-		message={m.pipeline_rerun_confirm_message({ phaseTitle: rerunTarget.title })}
+		message={m.pipeline_rerun_confirm_message({ phaseTitle: phaseTitleLabel(rerunTarget.phaseType) })}
 		confirmLabel={m.pipeline_rerun_confirm_button()}
 		danger
 		onConfirm={confirmRerun}
 		onCancel={() => (rerunTarget = null)}
+	/>
+{/if}
+
+{#if pauseConfirmPending}
+	<ConfirmDialog
+		title={m.pipeline_pause_confirm_title()}
+		message={m.pipeline_pause_confirm_message()}
+		confirmLabel={m.pipeline_pause_confirm_button()}
+		onConfirm={confirmPauseJob}
+		onCancel={() => (pauseConfirmPending = false)}
+	/>
+{/if}
+
+{#if computeChoicePending && computeEstimate}
+	<ComputeChoiceModal
+		phaseLabel={`${phaseNumberLabel(computeChoicePending.startPhase.index)} · ${phaseTitleLabel(
+			computeChoicePending.startPhase.phaseType
+		)}`}
+		estimate={computeEstimate}
+		gpuType={backend.info?.gpuType ?? 'GPU'}
+		onConfirm={onComputeConfirm}
+		onCancel={onComputeCancel}
 	/>
 {/if}
 

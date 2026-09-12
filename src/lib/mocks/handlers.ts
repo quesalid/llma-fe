@@ -8,6 +8,7 @@ import type {
 	MetricType,
 	ThresholdStatus,
 	PhaseMetric,
+	PhaseArtifact,
 	ComputeLocation
 } from '$lib/domain/pipeline';
 import { PHASE_ORDER, HEAVY_PHASE_TYPES, NEED_GPU_PHASE_TYPES } from '$lib/domain/pipeline';
@@ -15,6 +16,8 @@ import type { JobDetail } from '$lib/domain/job';
 import { PHASE_TO_PLUGIN } from '$lib/domain/job';
 import type { Criticality, ClassMember, ModelClass } from '$lib/domain/modelClass';
 import { recommendedClassSize, CLASS_MEMBER_PHASE_RANGE } from '$lib/domain/modelClass';
+import { AGENT_MODEL_BY_TIER, TEACHER_MODEL_DISPLAY_NAME } from '$lib/domain/wizard';
+import type { AgentModelTier, TeacherModelOption } from '$lib/domain/wizard';
 
 // Helper solo per popolare il mock con date relative a "adesso" invece di valori assoluti fissi.
 function daysAgoIso(days: number): string {
@@ -207,6 +210,11 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			name: 'assistente-clienti-retail',
 			currentPhaseIndex: 1,
 			criticality: 'low',
+			description:
+				'Agente di supporto clienti per l\'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti.',
+			agentModel: 'llama-70b-instruct',
+			teacherModel: 'GPT-4o',
+			budget: 150,
 			phases: [
 				buildPhase(0, 'completed', {
 					metrics: [
@@ -239,6 +247,11 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			name: 'assistente-normativa-v3',
 			currentPhaseIndex: 3,
 			criticality: 'high',
+			description:
+				'Assistente che risponde alle domande dei dipendenti su normativa interna e compliance, addestrato sul manuale aziendale e sui report di audit passati.',
+			agentModel: 'llama-405b-instruct',
+			teacherModel: 'Claude Opus',
+			budget: 500,
 			phases: [
 				buildPhase(0, 'completed', {
 					metrics: [{ type: 'model_compression', value: '3.9x', thresholdStatus: 'above' }]
@@ -267,6 +280,11 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			name: 'chatbot-hr-interno',
 			currentPhaseIndex: 5,
 			criticality: 'medium',
+			description:
+				'Chatbot HR interno per benefit, richieste di ferie e onboarding, integrato con la knowledge base delle risorse umane.',
+			agentModel: 'llama-70b-instruct',
+			teacherModel: 'Gemini 1.5 Pro',
+			budget: 250,
 			phases: [
 				buildPhase(0, 'completed',{
 					metrics: [
@@ -433,6 +451,15 @@ function generateFakeMetrics(phaseType: PipelinePhaseType): PhaseMetric[] {
 	return PHASE_METRIC_TYPES[phaseType].map((type) => ({ type, ...fakeMetricValue(type) }));
 }
 
+function generateDeploymentArtifacts(): PhaseArtifact[] {
+	const sizeMb = Math.round(randomBetween(400, 900));
+	return [
+		{ type: 'quantized_model', value: `model-int8-quantized.safetensors (${sizeMb} MB)` },
+		{ type: 'package', value: `deployment-package-${Date.now()}.tar.gz` },
+		{ type: 'certificate', value: `CERT-${Math.random().toString(36).slice(2, 10).toUpperCase()}` }
+	];
+}
+
 function tickJobs(): void {
 	for (const list of PHASE_JOBS.values()) {
 		const job = [...list].reverse().find((j) => j.status !== 'archived');
@@ -450,14 +477,21 @@ function tickJobs(): void {
 			if (job.progressPercent >= 100) {
 				job.status = 'completed';
 
-				// Il job è finito: simuliamo la valutazione del gate, aggiorniamo la fase,
-				// fatturiamo l'eventuale costo cloud residuo e generiamo metriche finte.
+				// Il job è finito: simuliamo la valutazione del gate (o, per il Deployment,
+				// la generazione degli artefatti finali), aggiorniamo la fase e fatturiamo
+				// l'eventuale costo cloud residuo.
 				const detail = PIPELINE_DETAILS.get(job.pipelineId);
 				const phase = detail?.phases[job.phaseIndex];
 				if (phase) {
 					billCloudProgress(job, phase);
-					phase.status = 'gate_passed';
-					phase.metrics = generateFakeMetrics(phase.phaseType);
+					if (phase.phaseType === 'deployment') {
+						// Niente soglie da superare qui: solo artefatti da produrre.
+						phase.status = 'completed';
+						phase.artifacts = generateDeploymentArtifacts();
+					} else {
+						phase.status = 'gate_passed';
+						phase.metrics = generateFakeMetrics(phase.phaseType);
+					}
 				}
 			}
 		}
@@ -712,6 +746,72 @@ export const handlers = [
 
 	// --- Dettaglio pipeline: fasi, progresso, riesecuzione, avanzamento ---
 
+	http.post('/api/pipelines', async ({ request }) => {
+		await delay(500);
+
+		const authHeader = request.headers.get('Authorization') ?? '';
+		const token = authHeader.replace('Bearer ', '');
+		const email = activeSessions.get(token);
+		const user = FAKE_USERS.find((u) => u.email === email);
+		if (!user) return HttpResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
+
+		const body = (await request.json()) as {
+			name: string;
+			description: string;
+			criticality: Criticality;
+			modelTier: AgentModelTier;
+			teacherModel: TeacherModelOption;
+			budget: number;
+		};
+
+		if (!body.name?.trim()) {
+			return HttpResponse.json({ error: 'NAME_REQUIRED' }, { status: 400 });
+		}
+
+		// Slug leggibile dal nome, con un suffisso per evitare collisioni nel mock.
+		const slug = body.name
+			.trim()
+			.toLowerCase()
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/(^-|-$)/g, '');
+		const id = PIPELINE_DETAILS.has(slug) ? `${slug}-${Date.now()}` : slug;
+
+		const phases: PipelinePhaseDetail[] = PHASE_ORDER.map((phaseType, index) => ({
+			index,
+			phaseType,
+			status: index === 0 ? 'in_progress' : 'todo'
+		}));
+
+		const detail: PipelineDetail = {
+			id,
+			name: body.name.trim(),
+			description: body.description?.trim() ?? '',
+			currentPhaseIndex: 0,
+			phases,
+			criticality: body.criticality,
+			agentModel: AGENT_MODEL_BY_TIER[body.modelTier],
+			teacherModel: TEACHER_MODEL_DISPLAY_NAME[body.teacherModel],
+			budget: body.budget
+		};
+
+		PIPELINE_DETAILS.set(id, detail);
+		createJob(id, 0, 'distillation');
+
+		user.ownedPipelines.push({
+			id,
+			name: detail.name,
+			status: 'in_progress',
+			phaseNumber: 0,
+			phaseType: 'distillation',
+			updatedAt: new Date().toISOString(),
+			description: detail.description
+		});
+
+		return HttpResponse.json(detail);
+	}),
+
 	http.get('/api/pipelines/:id', async ({ params }) => {
 		await delay(400);
 		const id = params.id as string;
@@ -860,7 +960,8 @@ export const handlers = [
 			...detail.phases[index],
 			status: 'in_progress',
 			estimatedMinutes: 30,
-			metrics: undefined
+			metrics: undefined,
+			artifacts: undefined
 		};
 
 		if (detail.phases[index].phaseType === 'population') {

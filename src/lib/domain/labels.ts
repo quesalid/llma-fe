@@ -5,10 +5,12 @@ import type {
 	PipelinePhaseType,
 	ReviewQueueType,
 	ThresholdStatus,
-	MetricType
+	MetricType,
+	ArtifactType
 } from './pipeline';
 import type { JobStatus, PluginType } from './job';
 import type { Criticality } from './modelClass';
+import type { AgentModelTier } from './wizard';
 import { daysSince } from '$lib/utils/time';
 
 export function pipelineStatusLabel(status: PipelineStatus): string {
@@ -139,6 +141,39 @@ export function criticalityLabel(criticality: Criticality): string {
 			return m.criticality_medium();
 		case 'high':
 			return m.criticality_high();
+	}
+}
+
+export function artifactTypeLabel(type: ArtifactType): string {
+	switch (type) {
+		case 'quantized_model':
+			return m.artifact_quantized_model();
+		case 'package':
+			return m.artifact_package();
+		case 'certificate':
+			return m.artifact_certificate();
+	}
+}
+
+export function agentModelTierLabel(tier: AgentModelTier): string {
+	switch (tier) {
+		case 'fast':
+			return m.wizard_tier_fast();
+		case 'balanced':
+			return m.wizard_tier_balanced();
+		case 'max_quality':
+			return m.wizard_tier_max_quality();
+	}
+}
+
+export function agentModelTierDescription(tier: AgentModelTier): string {
+	switch (tier) {
+		case 'fast':
+			return m.wizard_tier_fast_description();
+		case 'balanced':
+			return m.wizard_tier_balanced_description();
+		case 'max_quality':
+			return m.wizard_tier_max_quality_description();
 	}
 }
 

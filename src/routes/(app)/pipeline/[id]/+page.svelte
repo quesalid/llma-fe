@@ -14,6 +14,7 @@
 		estimatedTimeLabel,
 		thresholdStatusLabel,
 		metricTypeLabel,
+		artifactTypeLabel,
 		phaseResultTitle,
 		phaseResultMessage,
 		jobStatusLabel,
@@ -542,9 +543,23 @@
 							</div>
 						</div>
 
-						<p class="result-message">{phaseResultMessage(selectedPhase.status)}</p>
+						<p class="result-message">
+							{selectedPhase.phaseType === 'deployment'
+								? m.phase_result_message_deployment_completed()
+								: phaseResultMessage(selectedPhase.status)}
+						</p>
 
-						{#if selectedPhase.metrics && selectedPhase.metrics.length > 0}
+						{#if selectedPhase.artifacts && selectedPhase.artifacts.length > 0}
+							<p class="details-label">▾ {m.pipeline_artifacts_label()}</p>
+							<div class="metrics">
+								{#each selectedPhase.artifacts as artifact}
+									<div class="metric-row">
+										<span class="metric-label">{artifactTypeLabel(artifact.type)}</span>
+										<span class="metric-value">{artifact.value}</span>
+									</div>
+								{/each}
+							</div>
+						{:else if selectedPhase.metrics && selectedPhase.metrics.length > 0}
 							<p class="details-label">▾ {m.pipeline_details_label()}</p>
 							<div class="metrics">
 								{#each selectedPhase.metrics as metric}

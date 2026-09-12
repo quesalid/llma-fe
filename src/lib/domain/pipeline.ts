@@ -11,6 +11,15 @@ export type PopulationCostSummary = {
 	variants: PopulationVariantCost[];
 };
 
+// Fase Deployment: non ha soglie/gate, produce artefatti finali da rendere
+// disponibili (modello ottimizzato, pacchetto distribuibile, certificato).
+export type ArtifactType = 'quantized_model' | 'package' | 'certificate';
+
+export type PhaseArtifact = {
+	type: ArtifactType;
+	value: string; // es. nome file, dimensione, hash — testo libero, NON tradotto
+};
+
 export type PipelineStatus =
 	| 'invalidated'
 	| 'in_progress'
@@ -95,6 +104,9 @@ export type PipelinePhaseDetail = {
 	// del costo totale della classe e del costo per singola variante (anche per
 	// quelle eliminate prima del completamento).
 	populationCostSummary?: PopulationCostSummary;
+	// Presenti solo sulla fase Deployment una volta completata: non ci sono soglie
+	// da superare, solo artefatti prodotti e resi disponibili.
+	artifacts?: PhaseArtifact[];
 	// presenti per fasi concluse (completed, gate_passed, errored, ecc.)
 	metrics?: PhaseMetric[];
 };
@@ -102,11 +114,20 @@ export type PipelinePhaseDetail = {
 export type PipelineDetail = {
 	id: string;
 	name: string;
+	description: string; // testo libero, NON tradotto — impostata nel wizard, fase Dominio
 	currentPhaseIndex: number;
 	phases: PipelinePhaseDetail[];
 	// Criticità del dominio applicativo: determina il numero di varianti consigliato
 	// in fase di Popolazione (vedi recommendedClassSize() in domain/modelClass.ts).
 	criticality: Criticality;
+	// Modello agente interno, derivato dal livello scelto nel wizard (Veloce/
+	// Bilanciato/Massima qualità) — vedi AGENT_MODEL_BY_TIER in domain/wizard.ts.
+	agentModel: string;
+	// Nome del modello teacher scelto nel wizard (le credenziali API non sono
+	// esposte qui: restano solo lato mock/server).
+	teacherModel: string;
+	// Budget totale assegnato alla pipeline, in valuta locale — formattare con costLabel().
+	budget: number;
 	// Presente solo dopo aver avviato la fase Popolazione con più di una variante.
 	modelClass?: ModelClass;
 };

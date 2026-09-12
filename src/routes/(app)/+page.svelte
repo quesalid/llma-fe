@@ -93,7 +93,9 @@
 				<button class="settings-btn" type="button">⚙ {m.home_settings()}</button>
 			</div>
 
-			<button class="new-pipeline-btn" type="button">+ {m.home_new_pipeline()}</button>
+			<button class="new-pipeline-btn" type="button" onclick={() => goto('/pipeline/new')}>
+				+ {m.home_new_pipeline()}
+			</button>
 
 			<p class="section-label">{m.home_pipelines_section_label()}</p>
 

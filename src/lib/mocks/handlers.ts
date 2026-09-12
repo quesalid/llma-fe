@@ -470,12 +470,49 @@ function tickJobs(): void {
 // pipelineId -> classe attiva (esiste solo dopo aver avviato la fase con >1 variante)
 const MODEL_CLASSES = new Map<string, ModelClass>();
 
+// Calcola il riepilogo costi e chiude la fase Popolazione quando il merge è pronto.
+// Condivisa tra il tick periodico e l'eliminazione di un membro (che può far
+// scattare il merge immediatamente se era l'ultimo rimasto in sospeso).
+function finalizePopulationMerge(pipelineId: string, cls: ModelClass): void {
+	cls.mergeStatus = 'completed';
+
+	const detail = PIPELINE_DETAILS.get(pipelineId);
+	const popPhase = detail?.phases.find((p) => p.phaseType === 'population');
+	if (!popPhase) return;
+
+	const discarded = cls.members.filter((m) => m.discarded);
+	const active = cls.members.filter((m) => !m.discarded);
+	const totalCost = cls.members.reduce((sum, m) => sum + m.costIncurred, 0);
+
+	popPhase.status = 'gate_passed';
+	popPhase.metrics = [
+		{ type: 'variants_used', value: String(active.length), thresholdStatus: 'above' },
+		{
+			type: 'variants_discarded',
+			value: String(discarded.length),
+			thresholdStatus: discarded.length > 0 ? 'at_limit' : 'above'
+		}
+	];
+	popPhase.populationCostSummary = {
+		totalCost,
+		variants: cls.members.map((m) => ({
+			index: m.index,
+			cost: m.costIncurred,
+			discarded: m.discarded
+		}))
+	};
+}
+
 function tickClasses(): void {
 	for (const [pipelineId, cls] of MODEL_CLASSES.entries()) {
 		if (cls.mergeStatus === 'completed') continue;
 
 		for (const member of cls.members) {
-			if (member.status !== 'in_progress') continue;
+			if (member.discarded || member.status !== 'in_progress') continue;
+
+			// Si paga la fase appena conclusa prima di passare alla successiva.
+			const phaseJustDone = PHASE_ORDER[member.currentPhaseIndex];
+			member.costIncurred += estimateForPhase(phaseJustDone).cost;
 
 			member.currentPhaseIndex += 1;
 
@@ -489,22 +526,9 @@ function tickClasses(): void {
 			}
 		}
 
-		if (cls.members.length > 0 && cls.members.every((m) => m.status === 'completed')) {
-			cls.mergeStatus = 'completed';
-
-			const detail = PIPELINE_DETAILS.get(pipelineId);
-			const popPhase = detail?.phases.find((p) => p.phaseType === 'population');
-			if (popPhase) {
-				popPhase.status = 'gate_passed';
-				popPhase.metrics = [
-					{ type: 'variants_used', value: String(cls.members.length), thresholdStatus: 'above' },
-					{
-						type: 'variants_discarded',
-						value: String(cls.discardedCount),
-						thresholdStatus: cls.discardedCount > 0 ? 'at_limit' : 'above'
-					}
-				];
-			}
+		const activeMembers = cls.members.filter((m) => !m.discarded);
+		if (activeMembers.length > 0 && activeMembers.every((m) => m.status === 'completed')) {
+			finalizePopulationMerge(pipelineId, cls);
 		}
 	}
 }
@@ -751,13 +775,14 @@ export const handlers = [
 				index: i + 1,
 				status: 'in_progress',
 				currentPhaseIndex: CLASS_MEMBER_PHASE_RANGE[0],
-				attempts: 1
+				attempts: 1,
+				costIncurred: 0,
+				discarded: false
 			}));
 			MODEL_CLASSES.set(id, {
 				recommendedSize: recommendedClassSize(detail.criticality),
 				size,
 				members,
-				discardedCount: 0,
 				mergeStatus: 'pending'
 			});
 		}
@@ -787,7 +812,7 @@ export const handlers = [
 		const member = cls?.members.find((m) => m.id === memberId);
 
 		if (!cls || !member) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-		if (member.status !== 'errored') {
+		if (member.discarded || member.status !== 'errored') {
 			return HttpResponse.json({ error: 'INVALID_TRANSITION' }, { status: 409 });
 		}
 
@@ -802,30 +827,19 @@ export const handlers = [
 		const id = params.id as string;
 		const memberId = params.memberId as string;
 		const cls = MODEL_CLASSES.get(id);
+		const member = cls?.members.find((m) => m.id === memberId);
 
-		if (!cls) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		if (!cls || !member) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
-		const before = cls.members.length;
-		cls.members = cls.members.filter((m) => m.id !== memberId);
-		if (cls.members.length < before) cls.discardedCount += 1;
+		// Non lo rimuoviamo dall'array: resta per il riepilogo costi di fine fase,
+		// ma non conta più ai fini del merge né compare nella schermata attiva.
+		member.discarded = true;
 
-		// Se restava solo il membro appena eliminato, o tutti quelli rimasti hanno già
-		// finito, il merge può scattare subito invece di aspettare il prossimo tick.
-		if (cls.members.length > 0 && cls.members.every((m) => m.status === 'completed')) {
-			cls.mergeStatus = 'completed';
-			const detail = PIPELINE_DETAILS.get(id);
-			const popPhase = detail?.phases.find((p) => p.phaseType === 'population');
-			if (popPhase) {
-				popPhase.status = 'gate_passed';
-				popPhase.metrics = [
-					{ type: 'variants_used', value: String(cls.members.length), thresholdStatus: 'above' },
-					{
-						type: 'variants_discarded',
-						value: String(cls.discardedCount),
-						thresholdStatus: cls.discardedCount > 0 ? 'at_limit' : 'above'
-					}
-				];
-			}
+		// Se restavano solo membri già completati (oltre a quello appena eliminato),
+		// il merge può scattare subito invece di aspettare il prossimo tick.
+		const activeMembers = cls.members.filter((m) => !m.discarded);
+		if (activeMembers.length > 0 && activeMembers.every((m) => m.status === 'completed')) {
+			finalizePopulationMerge(id, cls);
 		}
 
 		return HttpResponse.json({ modelClass: cls });

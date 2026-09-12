@@ -202,5 +202,13 @@
 	"population_merge_in_progress": "Fusão dos modelos em andamento...",
 	"population_confirm_delete_title": "Excluir variante",
 	"population_confirm_delete_message": "Tem certeza de que deseja excluir \"{name}\" da classe? Esta ação não pode ser desfeita.",
-	"population_confirm_delete_confirm": "Excluir"
+	"population_confirm_delete_confirm": "Excluir",
+	"population_cost_estimate_amount": "Custo adicional estimado: cerca de {cost} (baseado no custo cloud incorrido até agora para as fases anteriores, multiplicado pelo número de variantes).",
+	"population_cost_estimate_prefix": "Custo adicional estimado: cerca de",
+	"population_cost_estimate_suffix": "(baseado no custo cloud incorrido até agora para as fases anteriores, multiplicado pelo número de variantes).",
+	"compute_cost_estimate_prefix": "Cerca de",
+	"compute_cost_estimate_suffix": ", cobrado ao provedor conectado",
+	"population_cost_summary_title": "Custo da classe",
+	"population_cost_summary_total_label": "Total gasto",
+	"population_cost_summary_discarded_tag": "descartado"
 }

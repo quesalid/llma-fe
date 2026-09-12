@@ -1,5 +1,16 @@
 import type { Criticality, ModelClass } from './modelClass';
 
+export type PopulationVariantCost = {
+	index: number; // corrisponde a ClassMember.index ("Variante N")
+	cost: number; // EUR — formattare con costLabel()
+	discarded: boolean;
+};
+
+export type PopulationCostSummary = {
+	totalCost: number;
+	variants: PopulationVariantCost[];
+};
+
 export type PipelineStatus =
 	| 'invalidated'
 	| 'in_progress'
@@ -80,6 +91,10 @@ export type PipelinePhaseDetail = {
 	// cloud eseguiti su di essa, anche attraverso più tentativi/rerun). In EUR,
 	// NON tradotto in sé — va formattato con costLabel() in domain/labels.ts.
 	cloudCostIncurred?: number;
+	// Presente solo sulla fase Popolazione una volta concluso il merge: riepilogo
+	// del costo totale della classe e del costo per singola variante (anche per
+	// quelle eliminate prima del completamento).
+	populationCostSummary?: PopulationCostSummary;
 	// presenti per fasi concluse (completed, gate_passed, errored, ecc.)
 	metrics?: PhaseMetric[];
 };

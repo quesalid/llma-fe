@@ -202,5 +202,13 @@
 	"population_merge_in_progress": "Modelle werden zusammengeführt...",
 	"population_confirm_delete_title": "Variante löschen",
 	"population_confirm_delete_message": "Sind Sie sicher, dass Sie \"{name}\" aus der Klasse löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
-	"population_confirm_delete_confirm": "Löschen"
+	"population_confirm_delete_confirm": "Löschen",
+	"population_cost_estimate_amount": "Geschätzte zusätzliche Kosten: etwa {cost} (basierend auf den bisher für frühere Phasen entstandenen Cloud-Kosten, multipliziert mit der Anzahl der Varianten).",
+	"population_cost_estimate_prefix": "Geschätzte zusätzliche Kosten: etwa",
+	"population_cost_estimate_suffix": "(basierend auf den bisher für frühere Phasen entstandenen Cloud-Kosten, multipliziert mit der Anzahl der Varianten).",
+	"compute_cost_estimate_prefix": "Etwa",
+	"compute_cost_estimate_suffix": ", dem verbundenen Anbieter in Rechnung gestellt",
+	"population_cost_summary_title": "Klassenkosten",
+	"population_cost_summary_total_label": "Insgesamt ausgegeben",
+	"population_cost_summary_discarded_tag": "verworfen"
 }

@@ -81,7 +81,9 @@
 					{computeDurationLabel(estimate.cloudEstimatedMinutes)}
 				</p>
 				<p class="option-cost">
-					{m.compute_cost_estimate_label({ cost: costLabel(estimate.cloudCostEstimate) })}
+					{m.compute_cost_estimate_prefix()}
+					<strong>{costLabel(estimate.cloudCostEstimate)}</strong>
+					{m.compute_cost_estimate_suffix()}
 				</p>
 			</button>
 		</div>
@@ -216,6 +218,11 @@
 		margin: 2px 0 0;
 		font-size: 13px;
 		color: #6b7280;
+	}
+
+	.option-cost strong {
+		color: #1f2328;
+		font-weight: 700;
 	}
 
 	.notice {

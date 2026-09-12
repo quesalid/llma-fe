@@ -202,5 +202,13 @@
 	"population_merge_in_progress": "Merge dei modelli in corso...",
 	"population_confirm_delete_title": "Elimina variante",
 	"population_confirm_delete_message": "Sei sicuro di voler eliminare \"{name}\" dalla classe? Questa azione non può essere annullata.",
-	"population_confirm_delete_confirm": "Elimina"
+	"population_confirm_delete_confirm": "Elimina",
+	"population_cost_estimate_amount": "Costo aggiuntivo stimato: circa {cost} (basato sul costo cloud sostenuto finora per le fasi precedenti, moltiplicato per il numero di varianti).",
+	"population_cost_estimate_prefix": "Costo aggiuntivo stimato: circa",
+	"population_cost_estimate_suffix": "(basato sul costo cloud sostenuto finora per le fasi precedenti, moltiplicato per il numero di varianti).",
+	"compute_cost_estimate_prefix": "Circa",
+	"compute_cost_estimate_suffix": ", addebitati sul provider collegato",
+	"population_cost_summary_title": "Costo della classe",
+	"population_cost_summary_total_label": "Totale speso",
+	"population_cost_summary_discarded_tag": "eliminata"
 }

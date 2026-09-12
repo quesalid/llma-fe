@@ -22,7 +22,8 @@
 
 	let openStepperFor = $state<ClassMember | null>(null);
 
-	const completedCount = $derived(modelClass.members.filter((m) => m.status === 'completed').length);
+	const activeMembers = $derived(modelClass.members.filter((m) => !m.discarded));
+	const completedCount = $derived(activeMembers.filter((m) => m.status === 'completed').length);
 
 	function icon(status: ClassMember['status']): string {
 		switch (status) {
@@ -43,11 +44,11 @@
 <h2>{m.population_class_title({ number: phaseIndex })}</h2>
 <p class="subtitle">
 	{pipelineName}-classe —
-	{m.population_class_subtitle({ completed: completedCount, total: modelClass.members.length })}
+	{m.population_class_subtitle({ completed: completedCount, total: activeMembers.length })}
 </p>
 
 <div class="rows">
-	{#each modelClass.members as member (member.id)}
+	{#each activeMembers as member (member.id)}
 		<div class="row" class:errored={member.status === 'errored'}>
 			<span class="icon" style="background:{pipelineStatusColor(member.status)}">
 				{icon(member.status)}

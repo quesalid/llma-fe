@@ -10,7 +10,8 @@
 		it: 'Italiano',
 		de: 'Deutsch',
 		fr: 'Français',
-		pt: 'Português'
+		pt: 'Português',
+		zh: '中文'
 	};
 
 	let currentLocale = $state(getLocale());

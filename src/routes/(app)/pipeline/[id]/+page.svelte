@@ -228,6 +228,14 @@
 
 	let selectedPhase = $derived(pipeline?.phases[selectedIndex] ?? null);
 
+	// Somma dei costi cloud effettivamente sostenuti sulle fasi precedenti la
+	// Popolazione (0..6) — base per stimare il costo di generare n varianti.
+	let populationCostSoFar = $derived(
+		pipeline?.phases
+			.filter((p) => p.phaseType !== 'population' && p.phaseType !== 'deployment')
+			.reduce((sum, p) => sum + (p.cloudCostIncurred ?? 0), 0) ?? 0
+	);
+
 	async function fetchCurrentJob(phaseIndex: number) {
 		try {
 			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${phaseIndex}/job`, {
@@ -457,6 +465,7 @@
 							<PopulationSetup
 								phaseIndex={selectedPhase.index}
 								criticality={pipeline.criticality}
+								costSoFar={populationCostSoFar}
 								loading={populationActionPending}
 								onSkip={skipPopulation}
 								onStart={startPopulation}
@@ -557,6 +566,31 @@
 							<div class="metric-row cost-row">
 								<span class="metric-label">{m.pipeline_cloud_cost_incurred_label()}</span>
 								<span class="metric-value">{costLabel(selectedPhase.cloudCostIncurred)}</span>
+							</div>
+						{/if}
+
+						{#if selectedPhase.populationCostSummary}
+							<div class="population-cost-summary">
+								<p class="population-cost-title">{m.population_cost_summary_title()}</p>
+								{#each selectedPhase.populationCostSummary.variants as variant}
+									<div class="metric-row">
+										<span class="metric-label">
+											{m.population_variant_name({ n: variant.index })}
+											{#if variant.discarded}
+												<span class="discarded-tag">
+													({m.population_cost_summary_discarded_tag()})
+												</span>
+											{/if}
+										</span>
+										<span class="metric-value">{costLabel(variant.cost)}</span>
+									</div>
+								{/each}
+								<div class="metric-row cost-row">
+									<span class="metric-label"><strong>{m.population_cost_summary_total_label()}</strong></span>
+									<span class="metric-value">
+										<strong>{costLabel(selectedPhase.populationCostSummary.totalCost)}</strong>
+									</span>
+								</div>
 							</div>
 						{/if}
 
@@ -888,6 +922,25 @@
 		border-bottom: none;
 		margin-top: 4px;
 		padding-top: 10px;
+	}
+
+	.population-cost-summary {
+		margin-top: 16px;
+		padding-top: 16px;
+		border-top: 1px solid #e3ddd0;
+	}
+
+	.population-cost-title {
+		margin: 0 0 8px;
+		font-size: 14px;
+		font-weight: 700;
+		color: #1f2328;
+	}
+
+	.discarded-tag {
+		font-size: 12px;
+		color: #b91c1c;
+		font-weight: 600;
 	}
 
 	.metric-label {

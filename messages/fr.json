@@ -202,5 +202,13 @@
 	"population_merge_in_progress": "Fusion des modèles en cours...",
 	"population_confirm_delete_title": "Supprimer la variante",
 	"population_confirm_delete_message": "Êtes-vous sûr de vouloir supprimer \"{name}\" de la classe ? Cette action est irréversible.",
-	"population_confirm_delete_confirm": "Supprimer"
+	"population_confirm_delete_confirm": "Supprimer",
+	"population_cost_estimate_amount": "Coût supplémentaire estimé : environ {cost} (basé sur le coût cloud engagé jusqu'à présent pour les phases précédentes, multiplié par le nombre de variantes).",
+	"population_cost_estimate_prefix": "Coût supplémentaire estimé : environ",
+	"population_cost_estimate_suffix": "(basé sur le coût cloud engagé jusqu'à présent pour les phases précédentes, multiplié par le nombre de variantes).",
+	"compute_cost_estimate_prefix": "Environ",
+	"compute_cost_estimate_suffix": ", facturé au fournisseur connecté",
+	"population_cost_summary_title": "Coût de la classe",
+	"population_cost_summary_total_label": "Total dépensé",
+	"population_cost_summary_discarded_tag": "abandonné"
 }

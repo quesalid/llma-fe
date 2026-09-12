@@ -202,5 +202,13 @@
 	"population_merge_in_progress": "Merging models...",
 	"population_confirm_delete_title": "Delete variant",
 	"population_confirm_delete_message": "Are you sure you want to delete \"{name}\" from the class? This action cannot be undone.",
-	"population_confirm_delete_confirm": "Delete"
+	"population_confirm_delete_confirm": "Delete",
+	"population_cost_estimate_amount": "Estimated additional cost: about {cost} (based on the cloud cost incurred so far for earlier phases, multiplied by the number of variants).",
+	"population_cost_estimate_prefix": "Estimated additional cost: about",
+	"population_cost_estimate_suffix": "(based on the cloud cost incurred so far for earlier phases, multiplied by the number of variants).",
+	"compute_cost_estimate_prefix": "About",
+	"compute_cost_estimate_suffix": ", charged to the connected provider",
+	"population_cost_summary_title": "Class cost",
+	"population_cost_summary_total_label": "Total spent",
+	"population_cost_summary_discarded_tag": "discarded"
 }

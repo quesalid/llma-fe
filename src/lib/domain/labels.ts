@@ -1,4 +1,5 @@
 import * as m from '$lib/paraglide/messages.js';
+import { getLocale } from '$lib/paraglide/runtime.js';
 import type {
 	PipelineStatus,
 	PipelinePhaseType,
@@ -7,6 +8,7 @@ import type {
 	MetricType
 } from './pipeline';
 import type { JobStatus, PluginType } from './job';
+import type { Criticality } from './modelClass';
 import { daysSince } from '$lib/utils/time';
 
 export function pipelineStatusLabel(status: PipelineStatus): string {
@@ -120,6 +122,49 @@ export function computeDurationLabel(minutes: number): string {
 	return m.compute_duration_hours_minutes({ hours, minutes: rest });
 }
 
+// Formattazione valuta corretta per lingua (virgola/punto, posizione del simbolo)
+// tramite Intl, invece di una stringa fissa — usata sia per la stima che per il
+// costo cloud effettivamente sostenuto.
+export function costLabel(amountEur: number): string {
+	return new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'EUR' }).format(
+		amountEur
+	);
+}
+
+export function criticalityLabel(criticality: Criticality): string {
+	switch (criticality) {
+		case 'low':
+			return m.criticality_low();
+		case 'medium':
+			return m.criticality_medium();
+		case 'high':
+			return m.criticality_high();
+	}
+}
+
+// "Avvia con 1 variante" vs "Avvia con 3 varianti" — singolare/plurale gestito
+// esplicitamente (il message-format plugin di Paraglide non fa pluralizzazione ICU).
+export function populationStartButtonLabel(n: number): string {
+	return n === 1 ? m.population_start_button_one() : m.population_start_button_other({ n });
+}
+
+// "Variante 2 — In corso — Fase 4 · Tool use" ecc., per la riga di un membro
+// della classe nella schermata di popolazione.
+export function classMemberStatusLabel(
+	status: 'in_progress' | 'completed' | 'errored',
+	phaseLabel: string,
+	attempts: number
+): string {
+	switch (status) {
+		case 'completed':
+			return m.population_member_completed({ phaseLabel });
+		case 'in_progress':
+			return m.population_member_in_progress({ phaseLabel });
+		case 'errored':
+			return m.population_member_errored({ phaseLabel, attempts });
+	}
+}
+
 export function thresholdStatusLabel(status: ThresholdStatus): string {
 	switch (status) {
 		case 'above':
@@ -151,6 +196,10 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_win_rate_vs_human_reference();
 		case 'test_scenario_coverage':
 			return m.metric_test_scenario_coverage();
+		case 'variants_used':
+			return m.metric_variants_used();
+		case 'variants_discarded':
+			return m.metric_variants_discarded();
 	}
 }
 

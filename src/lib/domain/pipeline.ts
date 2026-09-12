@@ -1,3 +1,5 @@
+import type { Criticality, ModelClass } from './modelClass';
+
 export type PipelineStatus =
 	| 'invalidated'
 	| 'in_progress'
@@ -51,7 +53,9 @@ export type MetricType =
 	| 'correct_abstention_rate'
 	| 'recall_at_10'
 	| 'win_rate_vs_human_reference'
-	| 'test_scenario_coverage';
+	| 'test_scenario_coverage'
+	| 'variants_used'
+	| 'variants_discarded';
 
 export type PhaseMetric = {
 	type: MetricType;
@@ -72,6 +76,10 @@ export type PipelinePhaseDetail = {
 	// $lib/stores/backend.svelte.ts (endpoint /api/backend).
 	description?: string; // testo libero, NON tradotto
 	estimatedMinutes?: number;
+	// Costo cloud effettivamente sostenuto per questa fase (somma di tutti i job
+	// cloud eseguiti su di essa, anche attraverso più tentativi/rerun). In EUR,
+	// NON tradotto in sé — va formattato con costLabel() in domain/labels.ts.
+	cloudCostIncurred?: number;
 	// presenti per fasi concluse (completed, gate_passed, errored, ecc.)
 	metrics?: PhaseMetric[];
 };
@@ -81,11 +89,19 @@ export type PipelineDetail = {
 	name: string;
 	currentPhaseIndex: number;
 	phases: PipelinePhaseDetail[];
+	// Criticità del dominio applicativo: determina il numero di varianti consigliato
+	// in fase di Popolazione (vedi recommendedClassSize() in domain/modelClass.ts).
+	criticality: Criticality;
+	// Presente solo dopo aver avviato la fase Popolazione con più di una variante.
+	modelClass?: ModelClass;
 };
 
 // Fasi computazionalmente pesanti: prima di avviarle (rerun o avanzamento) si chiede
 // all'utente dove eseguirle (locale vs cloud), mostrando tempo stimato e costo cloud.
 export const HEAVY_PHASE_TYPES: PipelinePhaseType[] = ['fine_tuning', 'rlhf_dpo'];
+// Fasi che richiedono una GPU: prima di avviarle si verifica la disponibilità locale.
+// se il backend locale non ha una GPU disponibile, si forza l'esecuzione in cloud.
+export const NEED_GPU_PHASE_TYPES: PipelinePhaseType[] = ['distillation','fine_tuning','rag', 'rlhf_dpo','tool_use','evaluation'];
 
 export type ComputeLocation = 'local' | 'cloud';
 
@@ -93,5 +109,23 @@ export type ComputeEstimate = {
 	localAvailable: boolean; // false se il backend non ha una GPU: si forza il cloud
 	localEstimatedMinutes: number;
 	cloudEstimatedMinutes: number;
-	cloudCostEstimate: string; // già formattato (es. "4,20 €"), NON tradotto — è una valuta/importo
+	cloudCostEstimate: number; // in EUR — formattare con costLabel() in domain/labels.ts
 };
+
+// Vero se questa fase deve sempre mostrare il modale di scelta calcolo (fasi pesanti),
+// indipendentemente dalla disponibilità di una GPU sul backend.
+export function needsComputeModal(phaseType: PipelinePhaseType, gpuAvailable: boolean): boolean {
+	if (HEAVY_PHASE_TYPES.includes(phaseType)) return true;
+	if (NEED_GPU_PHASE_TYPES.includes(phaseType) && !gpuAvailable) return true;
+	return false;
+}
+
+// Per il percorso "silenzioso" (nessun modale mostrato): dove va eseguita la fase.
+// undefined = non serve GPU, non è né locale né cloud in senso rilevante.
+export function decideComputeLocation(
+	phaseType: PipelinePhaseType,
+	gpuAvailable: boolean
+): ComputeLocation | undefined {
+	if (!NEED_GPU_PHASE_TYPES.includes(phaseType)) return undefined;
+	return gpuAvailable ? 'local' : 'cloud';
+}

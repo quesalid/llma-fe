@@ -5,7 +5,7 @@
 	import { backend } from '$lib/stores/backend.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineDetail, PipelinePhaseDetail, ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
-	import { HEAVY_PHASE_TYPES } from '$lib/domain/pipeline';
+	import { needsComputeModal, decideComputeLocation } from '$lib/domain/pipeline';
 	import type { JobDetail } from '$lib/domain/job';
 	import {
 		phaseIndexLabel,
@@ -16,7 +16,8 @@
 		metricTypeLabel,
 		phaseResultTitle,
 		phaseResultMessage,
-		jobStatusLabel
+		jobStatusLabel,
+		costLabel
 	} from '$lib/domain/labels';
 	import {
 		pipelineStatusColor,
@@ -25,6 +26,9 @@
 	} from '$lib/domain/colors';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
+	import PopulationSetup from '$lib/components/PopulationSetup.svelte';
+	import PopulationClass from '$lib/components/PopulationClass.svelte';
+	import type { ModelClass, ClassMember } from '$lib/domain/modelClass';
 
 	const pipelineId = page.params.id;
 
@@ -41,6 +45,10 @@
 		startPhase: PipelinePhaseDetail;
 	} | null>(null);
 	let computeEstimate = $state<ComputeEstimate | null>(null);
+
+	let modelClass = $state<ModelClass | null>(null);
+	let populationActionPending = $state(false);
+	let memberToDelete = $state<ClassMember | null>(null);
 	let currentJob = $state<JobDetail | null>(null);
 	let jobActionPending = $state(false);
 
@@ -62,6 +70,22 @@
 			error = 'Impossibile caricare la pipeline.';
 		} finally {
 			loading = false;
+		}
+	}
+
+	// Come loadDetail, ma senza far comparire lo spinner a pieno pannello — per
+	// aggiornamenti in background (es. dopo un'azione, o quando il merge finisce).
+	async function refreshDetail() {
+		try {
+			const res = await fetch(`/api/pipelines/${pipelineId}`, {
+				headers: { Authorization: `Bearer ${auth.token}` }
+			});
+			if (!res.ok) return;
+			const data: PipelineDetail = await res.json();
+			pipeline = data;
+			selectedIndex = data.currentPhaseIndex;
+		} catch {
+			// silenzioso: si ritenta al prossimo giro
 		}
 	}
 
@@ -179,20 +203,24 @@
 		if (!rerunTarget || !pipeline) return;
 		const phase = rerunTarget;
 		rerunTarget = null;
+		const gpuAvailable = backend.info?.gpuAvailable ?? true;
 
-		if (HEAVY_PHASE_TYPES.includes(phase.phaseType)) {
+		if (needsComputeModal(phase.phaseType, gpuAvailable)) {
 			openComputeChoice('rerun', phase, phase.index);
 		} else {
-			doRerun(phase.index);
+			doRerun(phase.index, decideComputeLocation(phase.phaseType, gpuAvailable));
 		}
 	}
 
 	async function advancePhase(phase: PipelinePhaseDetail) {
 		if (!pipeline) return;
 		const nextPhase = pipeline.phases[phase.index + 1];
+		const gpuAvailable = backend.info?.gpuAvailable ?? true;
 
-		if (nextPhase && HEAVY_PHASE_TYPES.includes(nextPhase.phaseType)) {
+		if (nextPhase && needsComputeModal(nextPhase.phaseType, gpuAvailable)) {
 			openComputeChoice('advance', nextPhase, phase.index);
+		} else if (nextPhase) {
+			doAdvance(phase.index, decideComputeLocation(nextPhase.phaseType, gpuAvailable));
 		} else {
 			doAdvance(phase.index);
 		}
@@ -236,6 +264,107 @@
 
 		return () => clearInterval(interval);
 	});
+
+	async function fetchModelClass() {
+		try {
+			const res = await fetch(`/api/pipelines/${pipelineId}/population/class`, {
+				headers: { Authorization: `Bearer ${auth.token}` }
+			});
+			const data = await res.json();
+			modelClass = data.modelClass;
+
+			// Il merge è finito lato mock: la fase è già passata a 'gate_passed' sul
+			// server, ricarichiamo per riflettere il nuovo stato e mostrare il pannello
+			// di riepilogo standard invece della schermata della classe.
+			if (modelClass?.mergeStatus === 'completed') {
+				await refreshDetail();
+			}
+		} catch {
+			// silenzioso: si ritenta al prossimo giro
+		}
+	}
+
+	// Polling della classe di modelli mentre la fase Popolazione è quella corrente
+	// e attiva — stesso principio del polling dei job, ma per i membri della classe.
+	$effect(() => {
+		const isPopulationActive =
+			selectedPhase?.phaseType === 'population' && selectedPhase.status === 'in_progress';
+		if (!isPopulationActive) {
+			modelClass = null;
+			return;
+		}
+
+		fetchModelClass();
+		const interval = setInterval(fetchModelClass, 2500);
+
+		return () => clearInterval(interval);
+	});
+
+	async function startPopulation(size: number) {
+		populationActionPending = true;
+		try {
+			await fetch(`/api/pipelines/${pipelineId}/population/start`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${auth.token}`
+				},
+				body: JSON.stringify({ size })
+			});
+			await refreshDetail();
+		} finally {
+			populationActionPending = false;
+		}
+	}
+
+	async function skipPopulation() {
+		populationActionPending = true;
+		try {
+			await fetch(`/api/pipelines/${pipelineId}/population/skip`, {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${auth.token}` }
+			});
+			await refreshDetail();
+		} finally {
+			populationActionPending = false;
+		}
+	}
+
+	async function retryMember(member: ClassMember) {
+		try {
+			const res = await fetch(
+				`/api/pipelines/${pipelineId}/population/class/members/${member.id}/retry`,
+				{ method: 'POST', headers: { Authorization: `Bearer ${auth.token}` } }
+			);
+			const data = await res.json();
+			if (res.ok) modelClass = data.modelClass;
+		} catch {
+			error = 'Impossibile riprovare la variante.';
+		}
+	}
+
+	function requestDeleteMember(member: ClassMember) {
+		memberToDelete = member;
+	}
+
+	async function confirmDeleteMember() {
+		if (!memberToDelete) return;
+		const member = memberToDelete;
+		memberToDelete = null;
+		try {
+			const res = await fetch(
+				`/api/pipelines/${pipelineId}/population/class/members/${member.id}`,
+				{ method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } }
+			);
+			const data = await res.json();
+			if (res.ok) {
+				modelClass = data.modelClass;
+				if (modelClass?.mergeStatus === 'completed') await refreshDetail();
+			}
+		} catch {
+			error = 'Impossibile eliminare la variante.';
+		}
+	}
 
 	function requestPauseJob() {
 		pauseConfirmPending = true;
@@ -315,7 +444,25 @@
 
 			<div class="panel">
 				{#if selectedPhase}
-					{#if selectedPhase.status === 'in_progress' || selectedPhase.status === 'paused'}
+					{#if selectedPhase.phaseType === 'population' && selectedPhase.status === 'in_progress'}
+						{#if modelClass}
+							<PopulationClass
+								phaseIndex={selectedPhase.index}
+								pipelineName={pipeline.name}
+								{modelClass}
+								onRetry={retryMember}
+								onDeleteRequest={requestDeleteMember}
+							/>
+						{:else}
+							<PopulationSetup
+								phaseIndex={selectedPhase.index}
+								criticality={pipeline.criticality}
+								loading={populationActionPending}
+								onSkip={skipPopulation}
+								onStart={startPopulation}
+							/>
+						{/if}
+					{:else if selectedPhase.status === 'in_progress' || selectedPhase.status === 'paused'}
 						<h2>{phaseNumberLabel(selectedPhase.index)} · {phaseTitleLabel(selectedPhase.phaseType)}</h2>
 						{#if selectedPhase.description}
 							<p class="subtitle">{selectedPhase.description}</p>
@@ -330,12 +477,17 @@
 						</div>
 
 						<div class="info-boxes">
-							{#if backend.info}
+							{#if currentJob?.location === 'local' && backend.info}
 								<div class="info-box">
 									<div class="info-label">{m.pipeline_backend_label()}</div>
 									<div class="info-value">
 										{backend.info.gpuType} · {backend.info.gpuMemorySize}
 									</div>
+								</div>
+							{:else if currentJob?.location === 'cloud'}
+								<div class="info-box">
+									<div class="info-label">{m.pipeline_backend_label()}</div>
+									<div class="info-value">{m.pipeline_gpu_via_api()}</div>
 								</div>
 							{/if}
 							{#if selectedPhase.estimatedMinutes !== undefined}
@@ -401,6 +553,13 @@
 							</div>
 						{/if}
 
+						{#if selectedPhase.cloudCostIncurred}
+							<div class="metric-row cost-row">
+								<span class="metric-label">{m.pipeline_cloud_cost_incurred_label()}</span>
+								<span class="metric-value">{costLabel(selectedPhase.cloudCostIncurred)}</span>
+							</div>
+						{/if}
+
 						<div class="actions right">
 							<button class="secondary-btn" type="button" onclick={() => requestRerun(selectedPhase)}>
 								{m.pipeline_rerun_phase()}
@@ -448,6 +607,19 @@
 		gpuType={backend.info?.gpuType ?? 'GPU'}
 		onConfirm={onComputeConfirm}
 		onCancel={onComputeCancel}
+	/>
+{/if}
+
+{#if memberToDelete}
+	<ConfirmDialog
+		title={m.population_confirm_delete_title()}
+		message={m.population_confirm_delete_message({
+			name: m.population_variant_name({ n: memberToDelete.index })
+		})}
+		confirmLabel={m.population_confirm_delete_confirm()}
+		danger
+		onConfirm={confirmDeleteMember}
+		onCancel={() => (memberToDelete = null)}
 	/>
 {/if}
 
@@ -710,6 +882,12 @@
 		gap: 16px;
 		padding: 14px 0;
 		border-bottom: 1px solid #e3ddd0;
+	}
+
+	.metric-row.cost-row {
+		border-bottom: none;
+		margin-top: 4px;
+		padding-top: 10px;
 	}
 
 	.metric-label {

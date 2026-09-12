@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
 	import type { ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
-	import { computeDurationLabel } from '$lib/domain/labels';
+	import { computeDurationLabel, costLabel } from '$lib/domain/labels';
 
 	let {
 		phaseLabel,
@@ -81,7 +81,7 @@
 					{computeDurationLabel(estimate.cloudEstimatedMinutes)}
 				</p>
 				<p class="option-cost">
-					{m.compute_cost_estimate_label({ cost: estimate.cloudCostEstimate })}
+					{m.compute_cost_estimate_label({ cost: costLabel(estimate.cloudCostEstimate) })}
 				</p>
 			</button>
 		</div>

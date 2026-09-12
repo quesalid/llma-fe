@@ -10,9 +10,11 @@ import type {
 	PhaseMetric,
 	ComputeLocation
 } from '$lib/domain/pipeline';
-import { PHASE_ORDER, HEAVY_PHASE_TYPES } from '$lib/domain/pipeline';
+import { PHASE_ORDER, HEAVY_PHASE_TYPES, NEED_GPU_PHASE_TYPES } from '$lib/domain/pipeline';
 import type { JobDetail } from '$lib/domain/job';
 import { PHASE_TO_PLUGIN } from '$lib/domain/job';
+import type { Criticality, ClassMember, ModelClass } from '$lib/domain/modelClass';
+import { recommendedClassSize, CLASS_MEMBER_PHASE_RANGE } from '$lib/domain/modelClass';
 
 // Helper solo per popolare il mock con date relative a "adesso" invece di valori assoluti fissi.
 function daysAgoIso(days: number): string {
@@ -204,6 +206,7 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			id: 'assistente-clienti-retail',
 			name: 'assistente-clienti-retail',
 			currentPhaseIndex: 1,
+			criticality: 'low',
 			phases: [
 				buildPhase(0, 'completed', {
 					metrics: [
@@ -235,6 +238,7 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			id: 'assistente-normativa-v3',
 			name: 'assistente-normativa-v3',
 			currentPhaseIndex: 3,
+			criticality: 'high',
 			phases: [
 				buildPhase(0, 'completed', {
 					metrics: [{ type: 'model_compression', value: '3.9x', thresholdStatus: 'above' }]
@@ -262,6 +266,7 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			id: 'chatbot-hr-interno',
 			name: 'chatbot-hr-interno',
 			currentPhaseIndex: 5,
+			criticality: 'medium',
 			phases: [
 				buildPhase(0, 'completed',{
 					metrics: [
@@ -341,6 +346,21 @@ function createJob(
 	PHASE_JOBS.set(key, list);
 
 	return job;
+}
+
+// Fa partire la fase Deployment (indice successivo a Popolazione), usata sia quando
+// l'utente salta la Popolazione sia quando la avvia con una sola variante.
+function startDeploymentPhase(detail: PipelineDetail): void {
+	const deployIndex = detail.phases.findIndex((p) => p.phaseType === 'deployment');
+	if (deployIndex === -1) return;
+
+	detail.phases[deployIndex] = {
+		...detail.phases[deployIndex],
+		status: 'in_progress',
+		estimatedMinutes: 15
+	};
+	createJob(detail.id, deployIndex, 'deployment');
+	detail.currentPhaseIndex = deployIndex;
 }
 
 // Simula il backend: fa avanzare autonomamente i job nel tempo, indipendentemente
@@ -430,11 +450,12 @@ function tickJobs(): void {
 			if (job.progressPercent >= 100) {
 				job.status = 'completed';
 
-				// Il job è finito: simuliamo la valutazione del gate, aggiorniamo la fase
-				// e generiamo metriche finte coerenti col tipo di fase.
+				// Il job è finito: simuliamo la valutazione del gate, aggiorniamo la fase,
+				// fatturiamo l'eventuale costo cloud residuo e generiamo metriche finte.
 				const detail = PIPELINE_DETAILS.get(job.pipelineId);
 				const phase = detail?.phases[job.phaseIndex];
 				if (phase) {
+					billCloudProgress(job, phase);
 					phase.status = 'gate_passed';
 					phase.metrics = generateFakeMetrics(phase.phaseType);
 				}
@@ -444,10 +465,57 @@ function tickJobs(): void {
 	}
 }
 
+// --- Fase Popolazione: classe di modelli in parallelo ---
+
+// pipelineId -> classe attiva (esiste solo dopo aver avviato la fase con >1 variante)
+const MODEL_CLASSES = new Map<string, ModelClass>();
+
+function tickClasses(): void {
+	for (const [pipelineId, cls] of MODEL_CLASSES.entries()) {
+		if (cls.mergeStatus === 'completed') continue;
+
+		for (const member of cls.members) {
+			if (member.status !== 'in_progress') continue;
+
+			member.currentPhaseIndex += 1;
+
+			if (member.currentPhaseIndex > CLASS_MEMBER_PHASE_RANGE[1]) {
+				member.currentPhaseIndex = CLASS_MEMBER_PHASE_RANGE[1];
+				member.status = 'completed';
+			} else if (Math.random() < 0.12) {
+				// Simuliamo un fallimento occasionale: il membro resta bloccato alla fase
+				// corrente finché l'utente non lo riprova o lo elimina dalla classe.
+				member.status = 'errored';
+			}
+		}
+
+		if (cls.members.length > 0 && cls.members.every((m) => m.status === 'completed')) {
+			cls.mergeStatus = 'completed';
+
+			const detail = PIPELINE_DETAILS.get(pipelineId);
+			const popPhase = detail?.phases.find((p) => p.phaseType === 'population');
+			if (popPhase) {
+				popPhase.status = 'gate_passed';
+				popPhase.metrics = [
+					{ type: 'variants_used', value: String(cls.members.length), thresholdStatus: 'above' },
+					{
+						type: 'variants_discarded',
+						value: String(cls.discardedCount),
+						thresholdStatus: cls.discardedCount > 0 ? 'at_limit' : 'above'
+					}
+				];
+			}
+		}
+	}
+}
+
 // Guardia contro interval duplicati in caso di HMR (Vite ricarica il modulo in dev).
 const g = globalThis as unknown as { __pipelineJobsInterval?: ReturnType<typeof setInterval> };
 if (g.__pipelineJobsInterval) clearInterval(g.__pipelineJobsInterval);
-g.__pipelineJobsInterval = setInterval(tickJobs, 2500);
+g.__pipelineJobsInterval = setInterval(() => {
+	tickJobs();
+	tickClasses();
+}, 2500);
 
 /**
 * End point dal documento Specifica_Tecnico_Funzionale_vX_Y_HLD_pipeline_LLM.docx
@@ -463,12 +531,43 @@ g.__pipelineJobsInterval = setInterval(tickJobs, 2500);
 const BACKEND_INFO = {
 	version: '1.0.0',
 	status: 'ok',
-	gpuAvailable: false,
+	gpuAvailable: true,
 	gpuType: 'NVIDIA A100',
 	gpuMemorySize: '40GB',
 	ramSize: '64GB',
 	diskSize: '1TB'
 };
+
+// Stima locale/cloud per tipo di fase — unica fonte, usata sia da compute-estimate
+// che dal calcolo del costo cloud effettivamente sostenuto (stesso listino).
+type PhaseComputeEstimate = { local: number; cloud: number; cost: number };
+const PHASE_COMPUTE_ESTIMATES: Partial<Record<PipelinePhaseType, PhaseComputeEstimate>> = {
+	fine_tuning: { local: 130, cloud: 8, cost: 4.2 },
+	rlhf_dpo: { local: 100, cloud: 6, cost: 3.5 }
+};
+function estimateForPhase(phaseType: PipelinePhaseType): PhaseComputeEstimate {
+	return PHASE_COMPUTE_ESTIMATES[phaseType] ?? { local: 90, cloud: 10, cost: 3.0 };
+}
+
+// jobId -> % di progresso già fatturato, per non riaddebitare lo stesso avanzamento
+// quando un job cloud viene interrotto e ripreso più volte prima di completarsi.
+const jobBilledProgress = new Map<string, number>();
+
+// Chiamata quando un job cloud si ferma (completa o viene messo in pausa): calcola
+// SOLO l'incremento di progresso non ancora fatturato e lo somma al costo della fase.
+function billCloudProgress(job: JobDetail, phase: PipelinePhaseDetail): void {
+	if (job.location !== 'cloud') return;
+
+	const already = jobBilledProgress.get(job.id) ?? 0;
+	const current = job.progressPercent ?? 0;
+	const deltaPercent = Math.max(0, current - already);
+	if (deltaPercent <= 0) return;
+
+	const estimate = estimateForPhase(phase.phaseType);
+	const increment = estimate.cost * (deltaPercent / 100);
+	phase.cloudCostIncurred = (phase.cloudCostIncurred ?? 0) + increment;
+	jobBilledProgress.set(job.id, current);
+}
 
 export const handlers = [
 	http.post('/api/login', async ({ request }) => {
@@ -612,11 +711,7 @@ export const handlers = [
 
 		if (!phase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
-		const estimates: Partial<Record<PipelinePhaseType, { local: number; cloud: number; cost: string }>> = {
-			fine_tuning: { local: 130, cloud: 8, cost: '4,20 €' },
-			rlhf_dpo: { local: 100, cloud: 6, cost: '3,50 €' }
-		};
-		const e = estimates[phase.phaseType] ?? { local: 90, cloud: 10, cost: '3,00 €' };
+		const e = estimateForPhase(phase.phaseType);
 
 		return HttpResponse.json({
 			localAvailable: BACKEND_INFO.gpuAvailable,
@@ -624,6 +719,116 @@ export const handlers = [
 			cloudEstimatedMinutes: e.cloud,
 			cloudCostEstimate: e.cost
 		});
+	}),
+
+	// --- Fase Popolazione: setup e classe di modelli ---
+
+	http.get('/api/pipelines/:id/population/class', async ({ params }) => {
+		await delay(250);
+		const id = params.id as string;
+		return HttpResponse.json({ modelClass: MODEL_CLASSES.get(id) ?? null });
+	}),
+
+	http.post('/api/pipelines/:id/population/start', async ({ params, request }) => {
+		await delay(400);
+		const id = params.id as string;
+		const detail = PIPELINE_DETAILS.get(id);
+		const body = (await request.json()) as { size: number };
+		const size = Math.max(1, Math.floor(body.size));
+
+		const popPhase = detail?.phases.find((p) => p.phaseType === 'population');
+		if (!detail || !popPhase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+		if (size <= 1) {
+			// Una sola variante = il modello stesso: la fase non fa praticamente nulla.
+			popPhase.status = 'completed';
+			MODEL_CLASSES.delete(id);
+			startDeploymentPhase(detail);
+		} else {
+			popPhase.status = 'in_progress';
+			const members: ClassMember[] = Array.from({ length: size }, (_, i) => ({
+				id: `member-${id}-${i + 1}-${Date.now()}`,
+				index: i + 1,
+				status: 'in_progress',
+				currentPhaseIndex: CLASS_MEMBER_PHASE_RANGE[0],
+				attempts: 1
+			}));
+			MODEL_CLASSES.set(id, {
+				recommendedSize: recommendedClassSize(detail.criticality),
+				size,
+				members,
+				discardedCount: 0,
+				mergeStatus: 'pending'
+			});
+		}
+
+		return HttpResponse.json(detail);
+	}),
+
+	http.post('/api/pipelines/:id/population/skip', async ({ params }) => {
+		await delay(300);
+		const id = params.id as string;
+		const detail = PIPELINE_DETAILS.get(id);
+		const popPhase = detail?.phases.find((p) => p.phaseType === 'population');
+		if (!detail || !popPhase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+		popPhase.status = 'skipped';
+		MODEL_CLASSES.delete(id);
+		startDeploymentPhase(detail);
+
+		return HttpResponse.json(detail);
+	}),
+
+	http.post('/api/pipelines/:id/population/class/members/:memberId/retry', async ({ params }) => {
+		await delay(300);
+		const id = params.id as string;
+		const memberId = params.memberId as string;
+		const cls = MODEL_CLASSES.get(id);
+		const member = cls?.members.find((m) => m.id === memberId);
+
+		if (!cls || !member) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		if (member.status !== 'errored') {
+			return HttpResponse.json({ error: 'INVALID_TRANSITION' }, { status: 409 });
+		}
+
+		member.status = 'in_progress';
+		member.attempts += 1;
+
+		return HttpResponse.json({ modelClass: cls });
+	}),
+
+	http.delete('/api/pipelines/:id/population/class/members/:memberId', async ({ params }) => {
+		await delay(300);
+		const id = params.id as string;
+		const memberId = params.memberId as string;
+		const cls = MODEL_CLASSES.get(id);
+
+		if (!cls) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+		const before = cls.members.length;
+		cls.members = cls.members.filter((m) => m.id !== memberId);
+		if (cls.members.length < before) cls.discardedCount += 1;
+
+		// Se restava solo il membro appena eliminato, o tutti quelli rimasti hanno già
+		// finito, il merge può scattare subito invece di aspettare il prossimo tick.
+		if (cls.members.length > 0 && cls.members.every((m) => m.status === 'completed')) {
+			cls.mergeStatus = 'completed';
+			const detail = PIPELINE_DETAILS.get(id);
+			const popPhase = detail?.phases.find((p) => p.phaseType === 'population');
+			if (popPhase) {
+				popPhase.status = 'gate_passed';
+				popPhase.metrics = [
+					{ type: 'variants_used', value: String(cls.members.length), thresholdStatus: 'above' },
+					{
+						type: 'variants_discarded',
+						value: String(cls.discardedCount),
+						thresholdStatus: cls.discardedCount > 0 ? 'at_limit' : 'above'
+					}
+				];
+			}
+		}
+
+		return HttpResponse.json({ modelClass: cls });
 	}),
 
 	http.post('/api/pipelines/:id/phases/:index/rerun', async ({ params, request }) => {
@@ -643,7 +848,12 @@ export const handlers = [
 			estimatedMinutes: 30,
 			metrics: undefined
 		};
-		createJob(id, index, detail.phases[index].phaseType, body.location);
+
+		if (detail.phases[index].phaseType === 'population') {
+			MODEL_CLASSES.delete(id); // si riparte dalla schermata di setup
+		} else {
+			createJob(id, index, detail.phases[index].phaseType, body.location);
+		}
 
 		// Tutto ciò che veniva dopo questa fase non è più valido: si ricomincia da qui.
 		for (let i = index + 1; i < detail.phases.length; i++) {
@@ -652,7 +862,8 @@ export const handlers = [
 				...detail.phases[i],
 				status: 'invalidated',
 				metrics: undefined,
-				estimatedMinutes: undefined
+				estimatedMinutes: undefined,
+				cloudCostIncurred: undefined
 			};
 		}
 
@@ -685,8 +896,13 @@ export const handlers = [
 				status: 'in_progress',
 				estimatedMinutes: 25
 			};
-			createJob(id, nextIndex, detail.phases[nextIndex].phaseType, body.location);
 			detail.currentPhaseIndex = nextIndex;
+
+			// La fase Popolazione ha un flusso dedicato (schermata di setup + classe di
+			// modelli), non il job singolo standard — non creiamo un job qui.
+			if (detail.phases[nextIndex].phaseType !== 'population') {
+				createJob(id, nextIndex, detail.phases[nextIndex].phaseType, body.location);
+			}
 		}
 
 		return HttpResponse.json(detail);
@@ -716,7 +932,10 @@ export const handlers = [
 		job.status = 'paused';
 
 		const phase = PIPELINE_DETAILS.get(id)?.phases[index];
-		if (phase) phase.status = 'paused';
+		if (phase) {
+			billCloudProgress(job, phase);
+			phase.status = 'paused';
+		}
 
 		return HttpResponse.json({ job });
 	}),

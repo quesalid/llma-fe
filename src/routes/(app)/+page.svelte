@@ -176,7 +176,13 @@
 								)}
 							</div>
 						</div>
-						<button class="primary-btn" type="button">{m.home_go_to_queue()}</button>
+						<button
+							class="primary-btn"
+							type="button"
+							onclick={() => goto(`/review-queue/${queue.id}`)}
+						>
+							{m.home_go_to_queue()}
+						</button>
 					</div>
 				{/each}
 			</div>

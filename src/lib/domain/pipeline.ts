@@ -20,6 +20,8 @@ export type PhaseArtifact = {
 	value: string; // es. nome file, dimensione, hash — testo libero, NON tradotto
 };
 
+export type DeploymentFormat = 'cloud_endpoint' | 'docker_container' | 'weights_only';
+
 export type PipelineStatus =
 	| 'invalidated'
 	| 'in_progress'
@@ -44,7 +46,11 @@ export type PipelinePhaseType =
 	| 'population'
 	| 'deployment';
 
-export type ReviewQueueType = 'preference_dpo' | 'benchmark_validation';
+export type ReviewQueueType =
+	| 'dataset_correction' // Fase 2 · Fine-tuning
+	| 'preference_dpo' // Fase 3 · RLHF/DPO
+	| 'tool_validation' // Fase 4 · Tool use (semi-automatica)
+	| 'benchmark_validation'; // Fase 5 · Valutazione
 
 // Ordine fisso delle fasi in ogni pipeline: l'indice nell'array corrisponde
 // all'indice mostrato nella UI (0 · Distillazione, 1 · Fine-tuning, ecc.)
@@ -75,7 +81,8 @@ export type MetricType =
 	| 'win_rate_vs_human_reference'
 	| 'test_scenario_coverage'
 	| 'variants_used'
-	| 'variants_discarded';
+	| 'variants_discarded'
+	| 'faithfulness_rag';
 
 export type PhaseMetric = {
 	type: MetricType;
@@ -107,6 +114,9 @@ export type PipelinePhaseDetail = {
 	// Presenti solo sulla fase Deployment una volta completata: non ci sono soglie
 	// da superare, solo artefatti prodotti e resi disponibili.
 	artifacts?: PhaseArtifact[];
+	// Formato di export scelto dall'utente prima di avviare il Deployment (vedi
+	// DeploymentFormat sotto). Assente finché la scelta non è stata fatta.
+	deploymentFormat?: DeploymentFormat;
 	// presenti per fasi concluse (completed, gate_passed, errored, ecc.)
 	metrics?: PhaseMetric[];
 };
@@ -164,4 +174,30 @@ export function decideComputeLocation(
 ): ComputeLocation | undefined {
 	if (!NEED_GPU_PHASE_TYPES.includes(phaseType)) return undefined;
 	return gpuAvailable ? 'local' : 'cloud';
+}
+
+// Riepilogo a fine pipeline (schermata pre-deploy e pannello di risultato del
+// Deployment): win rate finale, faithfulness del RAG, costo totale sostenuto.
+export type PipelineSummaryMetrics = {
+	winRate: string | null;
+	faithfulness: string | null;
+	totalCost: number;
+};
+
+export function pipelineSummaryMetrics(phases: PipelinePhaseDetail[]): PipelineSummaryMetrics {
+	function findMetric(phaseType: PipelinePhaseType, metricType: MetricType): string | null {
+		const phase = phases.find((p) => p.phaseType === phaseType);
+		return phase?.metrics?.find((mt) => mt.type === metricType)?.value ?? null;
+	}
+
+	const winRate =
+		findMetric('rlhf_dpo', 'win_rate_vs_human_reference') ??
+		findMetric('fine_tuning', 'win_rate_vs_baseline_sft');
+	const faithfulness = findMetric('rag', 'faithfulness_rag');
+	const totalCost = phases.reduce(
+		(sum, p) => sum + (p.cloudCostIncurred ?? 0) + (p.populationCostSummary?.totalCost ?? 0),
+		0
+	);
+
+	return { winRate, faithfulness, totalCost };
 }

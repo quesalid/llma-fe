@@ -5,12 +5,13 @@
 	import { backend } from '$lib/stores/backend.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineDetail, PipelinePhaseDetail, ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
-	import { needsComputeModal, decideComputeLocation } from '$lib/domain/pipeline';
+	import { needsComputeModal, decideComputeLocation, pipelineSummaryMetrics, PHASE_ORDER } from '$lib/domain/pipeline';
 	import type { JobDetail } from '$lib/domain/job';
 	import {
 		phaseIndexLabel,
 		phaseNumberLabel,
 		phaseTitleLabel,
+		pipelinePhaseLabel,
 		estimatedTimeLabel,
 		thresholdStatusLabel,
 		metricTypeLabel,
@@ -28,6 +29,8 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
 	import PopulationSetup from '$lib/components/PopulationSetup.svelte';
+	import DeploymentSetup from '$lib/components/DeploymentSetup.svelte';
+	import type { DeploymentFormat } from '$lib/domain/pipeline';
 	import PopulationClass from '$lib/components/PopulationClass.svelte';
 	import type { ModelClass, ClassMember } from '$lib/domain/modelClass';
 
@@ -249,7 +252,7 @@
 			// del polling (lo stato non arriva su questo endpoint) — ricarichiamo il dettaglio
 			// per riflettere subito il nuovo stato (es. passaggio a 'gate_passed').
 			if (currentJob?.status === 'completed' || currentJob?.status === 'errored') {
-				await loadDetail();
+				await refreshDetail();
 			}
 		} catch {
 			// Silenzioso: un polling fallito non deve interrompere la UI, si ritenta al prossimo giro.
@@ -260,8 +263,11 @@
 	// ogni 2s per riflettere aggiornamenti che avvengono lato backend indipendentemente
 	// dall'utente (esattamente il meccanismo richiesto dalla natura asincrona dei job).
 	$effect(() => {
+		const isAwaitingDeploymentFormat =
+			selectedPhase?.phaseType === 'deployment' && !selectedPhase.deploymentFormat;
 		const isActive =
-			selectedPhase?.status === 'in_progress' || selectedPhase?.status === 'paused';
+			!isAwaitingDeploymentFormat &&
+			(selectedPhase?.status === 'in_progress' || selectedPhase?.status === 'paused');
 		if (!selectedPhase || !isActive) {
 			currentJob = null;
 			return;
@@ -337,6 +343,29 @@
 		} finally {
 			populationActionPending = false;
 		}
+	}
+
+	let deploymentActionPending = $state(false);
+
+	async function exportDeployment(format: DeploymentFormat) {
+		deploymentActionPending = true;
+		try {
+			await fetch(`/api/pipelines/${pipelineId}/deployment/export`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${auth.token}`
+				},
+				body: JSON.stringify({ format })
+			});
+			await refreshDetail();
+		} finally {
+			deploymentActionPending = false;
+		}
+	}
+
+	function downloadCertificate() {
+		// TODO: collegare al vero download quando ci sarà un backend reale.
 	}
 
 	async function retryMember(member: ClassMember) {
@@ -472,6 +501,13 @@
 								onStart={startPopulation}
 							/>
 						{/if}
+					{:else if selectedPhase.phaseType === 'deployment' && selectedPhase.status === 'in_progress' && !selectedPhase.deploymentFormat}
+						<DeploymentSetup
+							pipelineName={pipeline.name}
+							phases={pipeline.phases}
+							loading={deploymentActionPending}
+							onExport={exportDeployment}
+						/>
 					{:else if selectedPhase.status === 'in_progress' || selectedPhase.status === 'paused'}
 						<h2>{phaseNumberLabel(selectedPhase.index)} · {phaseTitleLabel(selectedPhase.phaseType)}</h2>
 						{#if selectedPhase.description}
@@ -549,6 +585,33 @@
 								: phaseResultMessage(selectedPhase.status)}
 						</p>
 
+						{#if selectedPhase.phaseType === 'deployment' && pipeline}
+							{@const summary = pipelineSummaryMetrics(pipeline.phases)}
+							<div class="chips">
+								{#each PHASE_ORDER.filter((t) => t !== 'deployment') as phaseType}
+									<span class="chip">✓ {pipelinePhaseLabel(phaseType)}</span>
+								{/each}
+							</div>
+							<div class="metric-boxes">
+								{#if summary.winRate}
+									<div class="metric-box">
+										<div class="metric-box-label">{m.pipeline_win_rate_final_label()}</div>
+										<div class="metric-box-value">{summary.winRate}</div>
+									</div>
+								{/if}
+								{#if summary.faithfulness}
+									<div class="metric-box">
+										<div class="metric-box-label">{m.metric_faithfulness_rag()}</div>
+										<div class="metric-box-value">{summary.faithfulness}</div>
+									</div>
+								{/if}
+								<div class="metric-box">
+									<div class="metric-box-label">{m.pipeline_total_cost_label()}</div>
+									<div class="metric-box-value">{costLabel(summary.totalCost)}</div>
+								</div>
+							</div>
+						{/if}
+
 						{#if selectedPhase.artifacts && selectedPhase.artifacts.length > 0}
 							<p class="details-label">▾ {m.pipeline_artifacts_label()}</p>
 							<div class="metrics">
@@ -609,15 +672,24 @@
 							</div>
 						{/if}
 
-						<div class="actions right">
-							<button class="secondary-btn" type="button" onclick={() => requestRerun(selectedPhase)}>
-								{m.pipeline_rerun_phase()}
-							</button>
-							{#if selectedPhase.status === 'gate_passed'}
-								<button class="primary-btn" type="button" onclick={() => advancePhase(selectedPhase)}>
-									{m.pipeline_proceed()}
+						<div class="actions actions-split">
+							<div>
+								{#if selectedPhase.phaseType === 'deployment'}
+									<button class="secondary-btn" type="button" onclick={downloadCertificate}>
+										{m.pipeline_download_certificate()}
+									</button>
+								{/if}
+							</div>
+							<div class="actions-right-group">
+								<button class="secondary-btn" type="button" onclick={() => requestRerun(selectedPhase)}>
+									{m.pipeline_rerun_phase()}
 								</button>
-							{/if}
+								{#if selectedPhase.status === 'gate_passed'}
+									<button class="primary-btn" type="button" onclick={() => advancePhase(selectedPhase)}>
+										{m.pipeline_proceed()}
+									</button>
+								{/if}
+							</div>
 						</div>
 					{/if}
 				{/if}
@@ -851,6 +923,59 @@
 	.actions.right {
 		justify-content: flex-end;
 		margin-top: 24px;
+	}
+
+	.actions-split {
+		justify-content: space-between;
+		align-items: center;
+		margin-top: 24px;
+	}
+
+	.actions-right-group {
+		display: flex;
+		gap: 10px;
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 4px 0 16px;
+	}
+
+	.chip {
+		background: #e3f5ea;
+		color: #1a7a4c;
+		font-size: 13px;
+		font-weight: 600;
+		padding: 6px 14px;
+		border-radius: 999px;
+	}
+
+	.metric-boxes {
+		display: flex;
+		gap: 16px;
+		margin-bottom: 20px;
+	}
+
+	.metric-box {
+		flex: 1;
+		background: #ece7dc;
+		border: 1px solid #d9d3c4;
+		border-radius: 10px;
+		padding: 14px 16px;
+	}
+
+	.metric-box-label {
+		font-size: 13px;
+		color: #6b7280;
+		margin-bottom: 4px;
+	}
+
+	.metric-box-value {
+		font-size: 22px;
+		font-weight: 700;
+		color: #1f2328;
 	}
 
 	.secondary-btn {

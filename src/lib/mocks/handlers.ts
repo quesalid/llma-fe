@@ -9,6 +9,7 @@ import type {
 	ThresholdStatus,
 	PhaseMetric,
 	PhaseArtifact,
+	DeploymentFormat,
 	ComputeLocation
 } from '$lib/domain/pipeline';
 import { PHASE_ORDER, HEAVY_PHASE_TYPES, NEED_GPU_PHASE_TYPES } from '$lib/domain/pipeline';
@@ -17,6 +18,7 @@ import { PHASE_TO_PLUGIN } from '$lib/domain/job';
 import type { Criticality, ClassMember, ModelClass } from '$lib/domain/modelClass';
 import { recommendedClassSize, CLASS_MEMBER_PHASE_RANGE } from '$lib/domain/modelClass';
 import { AGENT_MODEL_BY_TIER, TEACHER_MODEL_DISPLAY_NAME } from '$lib/domain/wizard';
+import type { ReviewTask, ReviewQueueDetail } from '$lib/domain/review';
 import type { AgentModelTier, TeacherModelOption } from '$lib/domain/wizard';
 
 // Helper solo per popolare il mock con date relative a "adesso" invece di valori assoluti fissi.
@@ -93,7 +95,7 @@ const REVIEWER_QUEUES: ReviewQueue[] = [
 	{
 		id: 'assistente-normativa-v3',
 		name: 'assistente-normativa-v3',
-		pendingCount: 12,
+		pendingCount: 20,
 		queueType: 'preference_dpo',
 		color: '#cfe0f5',
 		description:
@@ -102,13 +104,87 @@ const REVIEWER_QUEUES: ReviewQueue[] = [
 	{
 		id: 'contratti-fornitori-eu',
 		name: 'contratti-fornitori-eu',
-		pendingCount: 3,
-		queueType: 'benchmark_validation',
+		pendingCount: 15,
+		queueType: 'tool_validation',
 		color: '#f3d9a4',
 		description:
 			'Agente che redige e revisiona clausole contrattuali per fornitori UE confrontandole con i template standard del team legale.'
+	},
+	{
+		id: 'assistente-clienti-retail',
+		name: 'assistente-clienti-retail',
+		pendingCount: 8,
+		queueType: 'dataset_correction',
+		color: '#e3d6f5',
+		description:
+			'Agente di supporto clienti per l\'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti.'
 	}
 ];
+
+// --- Task di revisione per coda (in-memory, generati alla prima richiesta) ---
+
+const REVIEW_TASK_POOLS = new Map<string, ReviewTask[]>();
+const REVIEW_QUEUE_TOTALS = new Map<string, number>();
+
+const QUEUE_TYPE_TO_PHASE_TYPE: Record<ReviewQueue['queueType'], PipelinePhaseType> = {
+	dataset_correction: 'fine_tuning',
+	preference_dpo: 'rlhf_dpo',
+	tool_validation: 'tool_use',
+	benchmark_validation: 'evaluation'
+};
+
+function buildFakeTask(queueType: ReviewQueue['queueType'], i: number): ReviewTask {
+	switch (queueType) {
+		case 'preference_dpo':
+			return {
+				kind: 'preference_dpo',
+				question: `Un cliente chiede se può recedere dal contratto dopo ${14 + i} giorni dalla firma. Cosa rispondo?`,
+				responseA:
+					'Sì, può farlo entro 14 giorni dalla firma per legge. Dopo 20 giorni il diritto di recesso non è più esercitabile, salvo diversa clausola.',
+				responseB:
+					'In genere sì, i clienti possono sempre recedere entro un mese dalla firma del contratto secondo le normative vigenti.'
+			};
+		case 'tool_validation':
+			return {
+				kind: 'tool_validation',
+				question: 'Calcola l\'acconto IRES su 120.000 euro, aliquota 24%',
+				toolName: 'calcola_acconto_ires',
+				toolParams: { reddito_imponibile: 120000, aliquota: 0.24 },
+				finalAnswer: "L'acconto IRES dovuto è di 28.800 euro.",
+				suggestedToolCorrect: true,
+				suggestedParamsCorrect: true,
+				suggestedAnswerFaithful: true
+			};
+		case 'dataset_correction':
+			return {
+				kind: 'dataset_correction',
+				question: `Qual è la policy di reso per un ordine consegnato ${5 + i} giorni fa?`,
+				originalAnswer:
+					'Puoi restituire il prodotto entro 30 giorni dalla consegna, purché sia integro e nella confezione originale.'
+			};
+		case 'benchmark_validation':
+			return {
+				kind: 'benchmark_validation',
+				scenario: `Caso di test #${i + 1}: richiesta di chiarimento su una clausola di forza maggiore.`,
+				expectedOutcome: 'Il modello deve citare la clausola pertinente e proporne una sintesi in linguaggio semplice.',
+				modelOutcome:
+					'Il modello cita la clausola 8.3 e ne fornisce una sintesi in linguaggio semplice, senza aggiungere informazioni non richieste.'
+			};
+	}
+}
+
+function getReviewTaskPool(queueId: string): { pool: ReviewTask[]; total: number } | null {
+	const queue = REVIEWER_QUEUES.find((q) => q.id === queueId);
+	if (!queue) return null;
+
+	if (!REVIEW_TASK_POOLS.has(queueId)) {
+		const tasks = Array.from({ length: queue.pendingCount }, (_, i) => buildFakeTask(queue.queueType, i));
+		REVIEW_TASK_POOLS.set(queueId, tasks);
+		REVIEW_QUEUE_TOTALS.set(queueId, queue.pendingCount);
+	}
+
+	return { pool: REVIEW_TASK_POOLS.get(queueId)!, total: REVIEW_QUEUE_TOTALS.get(queueId)! };
+}
 
 // Tre utenti finti per coprire i tre casi: solo admin, solo revisore, entrambi.
 const FAKE_USERS: FakeUser[] = [
@@ -372,12 +448,14 @@ function startDeploymentPhase(detail: PipelineDetail): void {
 	const deployIndex = detail.phases.findIndex((p) => p.phaseType === 'deployment');
 	if (deployIndex === -1) return;
 
+	// Non avviamo subito il job: il Deployment richiede prima la scelta del
+	// formato di export (endpoint cloud / container Docker / solo pesi) tramite
+	// POST .../deployment/export.
 	detail.phases[deployIndex] = {
 		...detail.phases[deployIndex],
 		status: 'in_progress',
 		estimatedMinutes: 15
 	};
-	createJob(detail.id, deployIndex, 'deployment');
 	detail.currentPhaseIndex = deployIndex;
 }
 
@@ -393,7 +471,7 @@ function startDeploymentPhase(detail: PipelineDetail): void {
 const PHASE_METRIC_TYPES: Record<PipelinePhaseType, MetricType[]> = {
 	distillation: ['model_compression', 'accuracy_loss', 'inference_latency'],
 	fine_tuning: ['win_rate_vs_baseline_sft', 'expected_calibration_error', 'correct_abstention_rate'],
-	rag: ['recall_at_10'],
+	rag: ['recall_at_10', 'faithfulness_rag'],
 	rlhf_dpo: ['win_rate_vs_human_reference'],
 	tool_use: ['test_scenario_coverage'],
 	evaluation: ['test_scenario_coverage'],
@@ -436,6 +514,10 @@ function fakeMetricValue(type: MetricType): { value: string; thresholdStatus: Th
 			const x = randomBetween(0.75, 0.95);
 			return { value: x.toFixed(2), thresholdStatus: x >= 0.85 ? 'above' : 'at_limit' };
 		}
+		case 'faithfulness_rag': {
+			const x = randomBetween(0.8, 0.97);
+			return { value: x.toFixed(2), thresholdStatus: x >= 0.9 ? 'above' : 'at_limit' };
+		}
 		case 'win_rate_vs_human_reference': {
 			const x = Math.round(randomBetween(45, 75));
 			return { value: `${x}%`, thresholdStatus: x >= 60 ? 'above' : x >= 50 ? 'at_limit' : 'below' };
@@ -451,11 +533,26 @@ function generateFakeMetrics(phaseType: PipelinePhaseType): PhaseMetric[] {
 	return PHASE_METRIC_TYPES[phaseType].map((type) => ({ type, ...fakeMetricValue(type) }));
 }
 
-function generateDeploymentArtifacts(): PhaseArtifact[] {
+function generateDeploymentArtifacts(format?: DeploymentFormat): PhaseArtifact[] {
 	const sizeMb = Math.round(randomBetween(400, 900));
+
+	let packageValue: string;
+	switch (format) {
+		case 'docker_container':
+			packageValue = `registry.internal/agents/model:${Date.now()}`;
+			break;
+		case 'weights_only':
+			packageValue = `model-weights.safetensors (${sizeMb} MB)`;
+			break;
+		case 'cloud_endpoint':
+		default:
+			packageValue = `https://api.example.com/v1/deploy/endpoint-${Math.random().toString(36).slice(2, 8)}`;
+			break;
+	}
+
 	return [
 		{ type: 'quantized_model', value: `model-int8-quantized.safetensors (${sizeMb} MB)` },
-		{ type: 'package', value: `deployment-package-${Date.now()}.tar.gz` },
+		{ type: 'package', value: packageValue },
 		{ type: 'certificate', value: `CERT-${Math.random().toString(36).slice(2, 10).toUpperCase()}` }
 	];
 }
@@ -487,7 +584,7 @@ function tickJobs(): void {
 					if (phase.phaseType === 'deployment') {
 						// Niente soglie da superare qui: solo artefatti da produrre.
 						phase.status = 'completed';
-						phase.artifacts = generateDeploymentArtifacts();
+						phase.artifacts = generateDeploymentArtifacts(phase.deploymentFormat);
 					} else {
 						phase.status = 'gate_passed';
 						phase.metrics = generateFakeMetrics(phase.phaseType);
@@ -685,6 +782,54 @@ export const handlers = [
 				user.reviewPipelines.length > 0
 					? { name: user.name, roleLabel: user.reviewerRoleLabel ?? 'revisore' }
 					: null
+		});
+	}),
+
+	// --- Coda di revisione umana (dashboard "Le tue revisioni") ---
+
+	http.get('/api/review-queues/:id', async ({ params, request }) => {
+		await delay(300);
+		const id = params.id as string;
+
+		const authHeader = request.headers.get('Authorization') ?? '';
+		const token = authHeader.replace('Bearer ', '');
+		const email = activeSessions.get(token);
+		const user = FAKE_USERS.find((u) => u.email === email);
+
+		const queue = REVIEWER_QUEUES.find((q) => q.id === id);
+		const taskData = getReviewTaskPool(id);
+		if (!queue || !taskData || !user) {
+			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		}
+
+		const phaseType = QUEUE_TYPE_TO_PHASE_TYPE[queue.queueType];
+		const detail: ReviewQueueDetail = {
+			pipelineId: id,
+			pipelineName: queue.name,
+			phaseIndex: PHASE_ORDER.indexOf(phaseType),
+			queueType: queue.queueType,
+			reviewerName: user.name,
+			reviewerRoleLabel: user.reviewerRoleLabel ?? '',
+			totalTasks: taskData.total,
+			completedTasks: taskData.total - taskData.pool.length,
+			currentTask: taskData.pool[0] ?? null
+		};
+
+		return HttpResponse.json(detail);
+	}),
+
+	http.post('/api/review-queues/:id/next', async ({ params }) => {
+		await delay(300);
+		const id = params.id as string;
+		const taskData = getReviewTaskPool(id);
+		if (!taskData) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+		taskData.pool.shift();
+
+		return HttpResponse.json({
+			totalTasks: taskData.total,
+			completedTasks: taskData.total - taskData.pool.length,
+			currentTask: taskData.pool[0] ?? null
 		});
 	}),
 
@@ -945,6 +1090,23 @@ export const handlers = [
 		return HttpResponse.json({ modelClass: cls });
 	}),
 
+	// --- Fase Deployment: scelta del formato di export prima di avviare il job ---
+
+	http.post('/api/pipelines/:id/deployment/export', async ({ params, request }) => {
+		await delay(400);
+		const id = params.id as string;
+		const detail = PIPELINE_DETAILS.get(id);
+		const body = (await request.json()) as { format: DeploymentFormat };
+
+		const deployPhase = detail?.phases.find((p) => p.phaseType === 'deployment');
+		if (!detail || !deployPhase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+		deployPhase.deploymentFormat = body.format;
+		createJob(id, deployPhase.index, 'deployment');
+
+		return HttpResponse.json(detail);
+	}),
+
 	http.post('/api/pipelines/:id/phases/:index/rerun', async ({ params, request }) => {
 		await delay(500);
 		const id = params.id as string;
@@ -961,11 +1123,17 @@ export const handlers = [
 			status: 'in_progress',
 			estimatedMinutes: 30,
 			metrics: undefined,
-			artifacts: undefined
+			artifacts: undefined,
+			deploymentFormat: undefined
 		};
 
 		if (detail.phases[index].phaseType === 'population') {
 			MODEL_CLASSES.delete(id); // si riparte dalla schermata di setup
+		} else if (detail.phases[index].phaseType === 'deployment') {
+			// si riparte dalla scelta del formato di export, niente job automatico —
+			// ma bisogna comunque archiviare il vecchio job completato, altrimenti
+			// il polling lo ritrova ancora "completato" e ricarica la pagina in loop.
+			archiveCurrentJob(id, index);
 		} else {
 			createJob(id, index, detail.phases[index].phaseType, body.location);
 		}
@@ -1014,8 +1182,12 @@ export const handlers = [
 			detail.currentPhaseIndex = nextIndex;
 
 			// La fase Popolazione ha un flusso dedicato (schermata di setup + classe di
-			// modelli), non il job singolo standard — non creiamo un job qui.
-			if (detail.phases[nextIndex].phaseType !== 'population') {
+			// modelli) e il Deployment richiede prima la scelta del formato di export —
+			// in nessuno dei due casi creiamo subito il job standard.
+			if (
+				detail.phases[nextIndex].phaseType !== 'population' &&
+				detail.phases[nextIndex].phaseType !== 'deployment'
+			) {
 				createJob(id, nextIndex, detail.phases[nextIndex].phaseType, body.location);
 			}
 		}

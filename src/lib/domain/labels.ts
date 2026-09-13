@@ -6,7 +6,8 @@ import type {
 	ReviewQueueType,
 	ThresholdStatus,
 	MetricType,
-	ArtifactType
+	ArtifactType,
+	DeploymentFormat
 } from './pipeline';
 import type { JobStatus, PluginType } from './job';
 import type { Criticality } from './modelClass';
@@ -90,8 +91,12 @@ export function phaseTitleLabel(phase: PipelinePhaseType): string {
 
 export function reviewQueueLabel(queue: ReviewQueueType): string {
 	switch (queue) {
+		case 'dataset_correction':
+			return m.queue_dataset_correction();
 		case 'preference_dpo':
 			return m.queue_preference_dpo();
+		case 'tool_validation':
+			return m.queue_tool_validation();
 		case 'benchmark_validation':
 			return m.queue_benchmark_validation();
 	}
@@ -235,6 +240,8 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_variants_used();
 		case 'variants_discarded':
 			return m.metric_variants_discarded();
+		case 'faithfulness_rag':
+			return m.metric_faithfulness_rag();
 	}
 }
 
@@ -325,5 +332,16 @@ export function phaseResultMessage(status: PipelineStatus): string {
 			return m.phase_result_message_in_review_queue();
 		default:
 			return '';
+	}
+}
+
+export function deploymentFormatLabel(format: DeploymentFormat): string {
+	switch (format) {
+		case 'cloud_endpoint':
+			return m.deployment_format_cloud_endpoint();
+		case 'docker_container':
+			return m.deployment_format_docker_container();
+		case 'weights_only':
+			return m.deployment_format_weights_only();
 	}
 }

@@ -302,5 +302,12 @@
 	"review_model_outcome_label": "Resultado do modelo",
 	"review_benchmark_correct_label": "O modelo passa neste caso?",
 	"review_all_done_title": "Fila concluída",
-	"review_all_done_message": "Você revisou todas as tarefas disponíveis nesta fila."
+	"review_all_done_message": "Você revisou todas as tarefas disponíveis nesta fila.",
+	"pipeline_settings": "Configurações",
+	"pipeline_start_phase": "Iniciar fase",
+	"pipeline_settings_locked_hint": "Bloqueado após o primeiro início — reexecutar a fase reutiliza os mesmos parâmetros para evitar inconsistências.",
+	"pipeline_settings_modal_title": "Configurações da fase",
+	"pipeline_settings_save": "Salvar",
+	"pipeline_settings_cancel": "Cancelar",
+	"pipeline_not_started_label": "Ainda não iniciada"
 }

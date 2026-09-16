@@ -114,6 +114,14 @@ export type PipelinePhaseDetail = {
 	// Presenti solo sulla fase Deployment una volta completata: non ci sono soglie
 	// da superare, solo artefatti prodotti e resi disponibili.
 	artifacts?: PhaseArtifact[];
+	// Parametri di configurazione della fase (default all'avvio, modificabili
+	// tramite il bottone "Impostazioni" finché la fase non è mai stata avviata).
+	// Chiave/valore generici perché variano per tipo di fase.
+	phaseConfig: Record<string, string | number>;
+	// Una volta avviata la fase per la prima volta, la configurazione si blocca
+	// per sempre — anche dopo Interrompi/Riesegui, per evitare incongruenze tra
+	// tentativi diversi della stessa fase.
+	configLocked: boolean;
 	// Formato di export scelto dall'utente prima di avviare il Deployment (vedi
 	// DeploymentFormat sotto). Assente finché la scelta non è stata fatta.
 	deploymentFormat?: DeploymentFormat;
@@ -201,3 +209,30 @@ export function pipelineSummaryMetrics(phases: PipelinePhaseDetail[]): PipelineS
 
 	return { winRate, faithfulness, totalCost };
 }
+
+// Fasi che seguono il flusso generico "Impostazioni + Avvia esplicito". Popolazione
+// e Deployment ne restano fuori: hanno già una loro schermata dedicata prima
+// dell'avvio (scelta varianti / formato di export).
+export const SIMPLE_START_PHASE_TYPES: PipelinePhaseType[] = [
+	'distillation',
+	'fine_tuning',
+	'rag',
+	'rlhf_dpo',
+	'tool_use',
+	'evaluation',
+	'guardrails'
+];
+
+// Parametri di default per fase, popolati alla creazione della pipeline. Solo
+// presentazione/demo — nomi e valori NON tradotti (sono chiavi tecniche).
+export const DEFAULT_PHASE_CONFIG: Record<PipelinePhaseType, Record<string, string | number>> = {
+	distillation: { teacher_model: 'gpt-4o', temperature: 0.7 },
+	fine_tuning: { learning_rate: 0.0002, epochs: 3, batch_size: 16 },
+	rag: { chunk_size: 512, top_k: 5 },
+	rlhf_dpo: { beta: 0.1, epochs: 1 },
+	tool_use: { max_tool_calls: 5 },
+	evaluation: { benchmark_suite: 'domain-v1' },
+	guardrails: { safety_threshold: 0.9 },
+	population: {},
+	deployment: {}
+};

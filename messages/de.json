@@ -302,5 +302,12 @@
 	"review_model_outcome_label": "Ergebnis des Modells",
 	"review_benchmark_correct_label": "Besteht das Modell diesen Fall?",
 	"review_all_done_title": "Warteschlange abgeschlossen",
-	"review_all_done_message": "Sie haben alle verfügbaren Aufgaben in dieser Warteschlange überprüft."
+	"review_all_done_message": "Sie haben alle verfügbaren Aufgaben in dieser Warteschlange überprüft.",
+	"pipeline_settings": "Einstellungen",
+	"pipeline_start_phase": "Phase starten",
+	"pipeline_settings_locked_hint": "Nach dem ersten Start gesperrt — beim erneuten Ausführen der Phase werden dieselben Parameter verwendet, um Inkonsistenzen zu vermeiden.",
+	"pipeline_settings_modal_title": "Phaseneinstellungen",
+	"pipeline_settings_save": "Speichern",
+	"pipeline_settings_cancel": "Abbrechen",
+	"pipeline_not_started_label": "Noch nicht gestartet"
 }

@@ -302,5 +302,12 @@
 	"review_model_outcome_label": "Model outcome",
 	"review_benchmark_correct_label": "Does the model pass this case?",
 	"review_all_done_title": "Queue completed",
-	"review_all_done_message": "You've reviewed every task available in this queue."
+	"review_all_done_message": "You've reviewed every task available in this queue.",
+	"pipeline_settings": "Settings",
+	"pipeline_start_phase": "Start phase",
+	"pipeline_settings_locked_hint": "Locked after the first start — rerunning the phase reuses the same parameters to avoid inconsistencies.",
+	"pipeline_settings_modal_title": "Phase settings",
+	"pipeline_settings_save": "Save",
+	"pipeline_settings_cancel": "Cancel",
+	"pipeline_not_started_label": "Not started yet"
 }

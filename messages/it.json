@@ -302,5 +302,12 @@
 	"review_model_outcome_label": "Esito del modello",
 	"review_benchmark_correct_label": "Il modello supera questo caso?",
 	"review_all_done_title": "Coda completata",
-	"review_all_done_message": "Hai revisionato tutti i task disponibili in questa coda."
+	"review_all_done_message": "Hai revisionato tutti i task disponibili in questa coda.",
+	"pipeline_settings": "Impostazioni",
+	"pipeline_start_phase": "Avvia fase",
+	"pipeline_settings_locked_hint": "Bloccate dopo il primo avvio — riesegui la fase con gli stessi parametri per evitare incongruenze.",
+	"pipeline_settings_modal_title": "Impostazioni fase",
+	"pipeline_settings_save": "Salva",
+	"pipeline_settings_cancel": "Annulla",
+	"pipeline_not_started_label": "Non ancora avviata"
 }

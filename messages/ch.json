@@ -302,5 +302,12 @@
 	"review_model_outcome_label": "模型结果",
 	"review_benchmark_correct_label": "模型是否通过此案例？",
 	"review_all_done_title": "队列已完成",
-	"review_all_done_message": "您已审核完此队列中所有可用的任务。"
+	"review_all_done_message": "您已审核完此队列中所有可用的任务。",
+	"pipeline_settings": "设置",
+	"pipeline_start_phase": "开始阶段",
+	"pipeline_settings_locked_hint": "首次启动后锁定——重新运行该阶段将复用相同的参数，以避免不一致。",
+	"pipeline_settings_modal_title": "阶段设置",
+	"pipeline_settings_save": "保存",
+	"pipeline_settings_cancel": "取消",
+	"pipeline_not_started_label": "尚未开始"
 }

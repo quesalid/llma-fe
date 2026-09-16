@@ -5,7 +5,7 @@
 	import { backend } from '$lib/stores/backend.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineDetail, PipelinePhaseDetail, ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
-	import { needsComputeModal, decideComputeLocation, pipelineSummaryMetrics, PHASE_ORDER } from '$lib/domain/pipeline';
+	import { needsComputeModal, decideComputeLocation, pipelineSummaryMetrics, PHASE_ORDER, SIMPLE_START_PHASE_TYPES } from '$lib/domain/pipeline';
 	import type { JobDetail } from '$lib/domain/job';
 	import {
 		phaseIndexLabel,
@@ -30,6 +30,7 @@
 	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
 	import PopulationSetup from '$lib/components/PopulationSetup.svelte';
 	import DeploymentSetup from '$lib/components/DeploymentSetup.svelte';
+	import PhaseSettingsModal from '$lib/components/PhaseSettingsModal.svelte';
 	import type { DeploymentFormat } from '$lib/domain/pipeline';
 	import PopulationClass from '$lib/components/PopulationClass.svelte';
 	import type { ModelClass, ClassMember } from '$lib/domain/modelClass';
@@ -44,7 +45,7 @@
 	let rerunTarget = $state<PipelinePhaseDetail | null>(null);
 	let pauseConfirmPending = $state(false);
 	let computeChoicePending = $state<{
-		kind: 'rerun' | 'advance';
+		kind: 'start';
 		actionIndex: number;
 		startPhase: PipelinePhaseDetail;
 	} | null>(null);
@@ -130,10 +131,40 @@
 		rerunTarget = phase;
 	}
 
-	async function doRerun(index: number, location?: ComputeLocation) {
+	async function doRerun(index: number) {
 		if (!pipeline) return;
 		try {
 			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${index}/rerun`, {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${auth.token}` }
+			});
+			const data: PipelineDetail = await res.json();
+			pipeline = data;
+			selectedIndex = index;
+		} catch {
+			error = 'Impossibile rieseguire la fase.';
+		}
+	}
+
+	async function doAdvance(fromIndex: number) {
+		if (!pipeline) return;
+		try {
+			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${fromIndex}/advance`, {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${auth.token}` }
+			});
+			const data: PipelineDetail = await res.json();
+			pipeline = data;
+			selectedIndex = data.currentPhaseIndex;
+		} catch {
+			error = 'Impossibile procedere alla fase successiva.';
+		}
+	}
+
+	async function doStart(index: number, location?: ComputeLocation) {
+		if (!pipeline) return;
+		try {
+			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${index}/start`, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
@@ -145,31 +176,12 @@
 			pipeline = data;
 			selectedIndex = index;
 		} catch {
-			error = 'Impossibile rieseguire la fase.';
-		}
-	}
-
-	async function doAdvance(fromIndex: number, location?: ComputeLocation) {
-		if (!pipeline) return;
-		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${fromIndex}/advance`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
-				body: JSON.stringify({ location })
-			});
-			const data: PipelineDetail = await res.json();
-			pipeline = data;
-			selectedIndex = data.currentPhaseIndex;
-		} catch {
-			error = 'Impossibile procedere alla fase successiva.';
+			error = 'Impossibile avviare la fase.';
 		}
 	}
 
 	async function openComputeChoice(
-		kind: 'rerun' | 'advance',
+		kind: 'start',
 		startPhase: PipelinePhaseDetail,
 		actionIndex: number
 	) {
@@ -196,37 +208,28 @@
 		computeEstimate = null;
 		if (!pending) return;
 
-		if (pending.kind === 'rerun') {
-			await doRerun(pending.actionIndex, location);
-		} else {
-			await doAdvance(pending.actionIndex, location);
-		}
+		await doStart(pending.actionIndex, location);
 	}
 
 	async function confirmRerun() {
 		if (!rerunTarget || !pipeline) return;
 		const phase = rerunTarget;
 		rerunTarget = null;
-		const gpuAvailable = backend.info?.gpuAvailable ?? true;
-
-		if (needsComputeModal(phase.phaseType, gpuAvailable)) {
-			openComputeChoice('rerun', phase, phase.index);
-		} else {
-			doRerun(phase.index, decideComputeLocation(phase.phaseType, gpuAvailable));
-		}
+		await doRerun(phase.index);
 	}
 
 	async function advancePhase(phase: PipelinePhaseDetail) {
 		if (!pipeline) return;
-		const nextPhase = pipeline.phases[phase.index + 1];
+		await doAdvance(phase.index);
+	}
+
+	async function startPhaseClick(phase: PipelinePhaseDetail) {
 		const gpuAvailable = backend.info?.gpuAvailable ?? true;
 
-		if (nextPhase && needsComputeModal(nextPhase.phaseType, gpuAvailable)) {
-			openComputeChoice('advance', nextPhase, phase.index);
-		} else if (nextPhase) {
-			doAdvance(phase.index, decideComputeLocation(nextPhase.phaseType, gpuAvailable));
+		if (needsComputeModal(phase.phaseType, gpuAvailable)) {
+			openComputeChoice('start', phase, phase.index);
 		} else {
-			doAdvance(phase.index);
+			doStart(phase.index, decideComputeLocation(phase.phaseType, gpuAvailable));
 		}
 	}
 
@@ -366,6 +369,27 @@
 
 	function downloadCertificate() {
 		// TODO: collegare al vero download quando ci sarà un backend reale.
+	}
+
+	let settingsTargetPhase = $state<PipelinePhaseDetail | null>(null);
+
+	async function saveConfig(config: Record<string, string | number>) {
+		if (!settingsTargetPhase || !pipeline) return;
+		const index = settingsTargetPhase.index;
+		settingsTargetPhase = null;
+		try {
+			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${index}/config`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${auth.token}`
+				},
+				body: JSON.stringify({ config })
+			});
+			if (res.ok) pipeline.phases[index].phaseConfig = config;
+		} catch {
+			error = 'Impossibile salvare le impostazioni.';
+		}
 	}
 
 	async function retryMember(member: ClassMember) {
@@ -508,6 +532,31 @@
 							loading={deploymentActionPending}
 							onExport={exportDeployment}
 						/>
+					{:else if selectedPhase.status === 'todo' && selectedPhase.index === pipeline.currentPhaseIndex}
+						<h2>{phaseNumberLabel(selectedPhase.index)} · {phaseTitleLabel(selectedPhase.phaseType)}</h2>
+						{#if selectedPhase.description}
+							<p class="subtitle">{selectedPhase.description}</p>
+						{/if}
+						<p class="not-started-label">{m.pipeline_not_started_label()}</p>
+
+						<div class="actions">
+							<button
+								class="secondary-btn"
+								type="button"
+								disabled={selectedPhase.configLocked}
+								title={selectedPhase.configLocked ? m.pipeline_settings_locked_hint() : ''}
+								onclick={() => (settingsTargetPhase = selectedPhase)}
+							>
+								{m.pipeline_settings()}
+							</button>
+							<button
+								class="primary-btn"
+								type="button"
+								onclick={() => startPhaseClick(selectedPhase)}
+							>
+								{m.pipeline_start_phase()}
+							</button>
+						</div>
 					{:else if selectedPhase.status === 'in_progress' || selectedPhase.status === 'paused'}
 						<h2>{phaseNumberLabel(selectedPhase.index)} · {phaseTitleLabel(selectedPhase.phaseType)}</h2>
 						{#if selectedPhase.description}
@@ -744,6 +793,15 @@
 	/>
 {/if}
 
+{#if settingsTargetPhase}
+	<PhaseSettingsModal
+		title={m.pipeline_settings_modal_title()}
+		config={settingsTargetPhase.phaseConfig}
+		onSave={saveConfig}
+		onCancel={() => (settingsTargetPhase = null)}
+	/>
+{/if}
+
 <style>
 	.page {
 		width: 100%;
@@ -918,6 +976,18 @@
 	.actions {
 		display: flex;
 		gap: 10px;
+	}
+
+	.not-started-label {
+		display: inline-block;
+		font-size: 13px;
+		font-weight: 600;
+		color: #6b7280;
+		background: #ece7dc;
+		border: 1px solid #d9d3c4;
+		border-radius: 999px;
+		padding: 6px 14px;
+		margin-bottom: 20px;
 	}
 
 	.actions.right {

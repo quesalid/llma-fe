@@ -12,7 +12,13 @@ import type {
 	DeploymentFormat,
 	ComputeLocation
 } from '$lib/domain/pipeline';
-import { PHASE_ORDER, HEAVY_PHASE_TYPES, NEED_GPU_PHASE_TYPES } from '$lib/domain/pipeline';
+import {
+	PHASE_ORDER,
+	HEAVY_PHASE_TYPES,
+	NEED_GPU_PHASE_TYPES,
+	DEFAULT_PHASE_CONFIG,
+	SIMPLE_START_PHASE_TYPES
+} from '$lib/domain/pipeline';
 import type { JobDetail } from '$lib/domain/job';
 import { PHASE_TO_PLUGIN } from '$lib/domain/job';
 import type { Criticality, ClassMember, ModelClass } from '$lib/domain/modelClass';
@@ -275,7 +281,15 @@ function buildPhase(
 	status: PipelineStatus,
 	extra: Partial<PipelinePhaseDetail> = {}
 ): PipelinePhaseDetail {
-	return { index, phaseType: PHASE_ORDER[index], status, ...extra };
+	const phaseType = PHASE_ORDER[index];
+	return {
+		index,
+		phaseType,
+		status,
+		phaseConfig: { ...DEFAULT_PHASE_CONFIG[phaseType] },
+		configLocked: status !== 'todo', // le fasi seed già avviate/concluse sono bloccate
+		...extra
+	};
 }
 
 const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
@@ -926,7 +940,9 @@ export const handlers = [
 		const phases: PipelinePhaseDetail[] = PHASE_ORDER.map((phaseType, index) => ({
 			index,
 			phaseType,
-			status: index === 0 ? 'in_progress' : 'todo'
+			status: 'todo',
+			phaseConfig: { ...DEFAULT_PHASE_CONFIG[phaseType] },
+			configLocked: false
 		}));
 
 		const detail: PipelineDetail = {
@@ -942,12 +958,11 @@ export const handlers = [
 		};
 
 		PIPELINE_DETAILS.set(id, detail);
-		createJob(id, 0, 'distillation');
 
 		user.ownedPipelines.push({
 			id,
 			name: detail.name,
-			status: 'in_progress',
+			status: 'todo',
 			phaseNumber: 0,
 			phaseType: 'distillation',
 			updatedAt: new Date().toISOString(),
@@ -1107,35 +1122,38 @@ export const handlers = [
 		return HttpResponse.json(detail);
 	}),
 
-	http.post('/api/pipelines/:id/phases/:index/rerun', async ({ params, request }) => {
+	http.post('/api/pipelines/:id/phases/:index/rerun', async ({ params }) => {
 		await delay(500);
 		const id = params.id as string;
 		const index = Number(params.index);
 		const detail = PIPELINE_DETAILS.get(id);
-		const body = (await request.json().catch(() => ({}))) as { location?: ComputeLocation };
 
 		if (!detail || !detail.phases[index]) {
 			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 		}
 
+		const phaseType = detail.phases[index].phaseType;
+		const isSimplePhase = SIMPLE_START_PHASE_TYPES.includes(phaseType);
+
 		detail.phases[index] = {
 			...detail.phases[index],
-			status: 'in_progress',
-			estimatedMinutes: 30,
+			// Le fasi "semplici" tornano 'todo' e aspettano un nuovo click su "Avvia
+			// fase" — con gli stessi parametri di prima, dato che configLocked resta
+			// true (non lo tocchiamo qui). Popolazione/Deployment restano 'in_progress'
+			// perché hanno una loro schermata di setup che riparte subito.
+			status: isSimplePhase ? 'todo' : 'in_progress',
+			estimatedMinutes: isSimplePhase ? undefined : 30,
 			metrics: undefined,
 			artifacts: undefined,
 			deploymentFormat: undefined
 		};
 
-		if (detail.phases[index].phaseType === 'population') {
+		// In tutti i casi il vecchio job va archiviato: se non lo facciamo, il
+		// polling lo ritrova ancora "completato" e ricarica la pagina in loop.
+		archiveCurrentJob(id, index);
+
+		if (phaseType === 'population') {
 			MODEL_CLASSES.delete(id); // si riparte dalla schermata di setup
-		} else if (detail.phases[index].phaseType === 'deployment') {
-			// si riparte dalla scelta del formato di export, niente job automatico —
-			// ma bisogna comunque archiviare il vecchio job completato, altrimenti
-			// il polling lo ritrova ancora "completato" e ricarica la pagina in loop.
-			archiveCurrentJob(id, index);
-		} else {
-			createJob(id, index, detail.phases[index].phaseType, body.location);
 		}
 
 		// Tutto ciò che veniva dopo questa fase non è più valido: si ricomincia da qui.
@@ -1155,12 +1173,11 @@ export const handlers = [
 		return HttpResponse.json(detail);
 	}),
 
-	http.post('/api/pipelines/:id/phases/:index/advance', async ({ params, request }) => {
+	http.post('/api/pipelines/:id/phases/:index/advance', async ({ params }) => {
 		await delay(500);
 		const id = params.id as string;
 		const index = Number(params.index);
 		const detail = PIPELINE_DETAILS.get(id);
-		const body = (await request.json().catch(() => ({}))) as { location?: ComputeLocation };
 
 		if (!detail || !detail.phases[index]) {
 			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
@@ -1174,28 +1191,64 @@ export const handlers = [
 
 		const nextIndex = index + 1;
 		if (detail.phases[nextIndex]) {
+			const isSpecialPhase = !SIMPLE_START_PHASE_TYPES.includes(detail.phases[nextIndex].phaseType);
+
 			detail.phases[nextIndex] = {
 				...detail.phases[nextIndex],
-				status: 'in_progress',
+				// Popolazione e Deployment hanno una loro schermata di setup che parte
+				// subito; le fasi "semplici" restano 'todo' finché l'utente non preme
+				// esplicitamente "Avvia fase".
+				status: isSpecialPhase ? 'in_progress' : 'todo',
 				estimatedMinutes: 25
 			};
 			detail.currentPhaseIndex = nextIndex;
-
-			// La fase Popolazione ha un flusso dedicato (schermata di setup + classe di
-			// modelli) e il Deployment richiede prima la scelta del formato di export —
-			// in nessuno dei due casi creiamo subito il job standard.
-			if (
-				detail.phases[nextIndex].phaseType !== 'population' &&
-				detail.phases[nextIndex].phaseType !== 'deployment'
-			) {
-				createJob(id, nextIndex, detail.phases[nextIndex].phaseType, body.location);
-			}
 		}
 
 		return HttpResponse.json(detail);
 	}),
 
 	// --- Job della fase corrente: lettura + azioni utente consentite dalla macchina a stati ---
+
+	// --- Avvio esplicito e configurazione di una fase "semplice" ---
+
+	http.post('/api/pipelines/:id/phases/:index/start', async ({ params, request }) => {
+		await delay(400);
+		const id = params.id as string;
+		const index = Number(params.index);
+		const detail = PIPELINE_DETAILS.get(id);
+		const body = (await request.json().catch(() => ({}))) as { location?: ComputeLocation };
+
+		const phase = detail?.phases[index];
+		if (!detail || !phase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		if (phase.status !== 'todo') {
+			return HttpResponse.json({ error: 'INVALID_TRANSITION' }, { status: 409 });
+		}
+
+		phase.status = 'in_progress';
+		phase.configLocked = true; // da qui in poi le Impostazioni restano bloccate per sempre
+		phase.estimatedMinutes = 30;
+		createJob(id, index, phase.phaseType, body.location);
+
+		return HttpResponse.json(detail);
+	}),
+
+	http.post('/api/pipelines/:id/phases/:index/config', async ({ params, request }) => {
+		await delay(300);
+		const id = params.id as string;
+		const index = Number(params.index);
+		const detail = PIPELINE_DETAILS.get(id);
+		const body = (await request.json()) as { config: Record<string, string | number> };
+
+		const phase = detail?.phases[index];
+		if (!detail || !phase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		if (phase.configLocked) {
+			return HttpResponse.json({ error: 'CONFIG_LOCKED' }, { status: 409 });
+		}
+
+		phase.phaseConfig = body.config;
+
+		return HttpResponse.json(phase);
+	}),
 
 	http.get('/api/pipelines/:id/phases/:index/job', async ({ params }) => {
 		await delay(200);

@@ -13,6 +13,7 @@
 		phaseTitleLabel,
 		pipelinePhaseLabel,
 		estimatedTimeLabel,
+		elapsedTimeLabel,
 		thresholdStatusLabel,
 		metricTypeLabel,
 		artifactTypeLabel,
@@ -30,7 +31,6 @@
 	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
 	import PopulationSetup from '$lib/components/PopulationSetup.svelte';
 	import DeploymentSetup from '$lib/components/DeploymentSetup.svelte';
-	import PhaseSettingsModal from '$lib/components/PhaseSettingsModal.svelte';
 	import type { DeploymentFormat } from '$lib/domain/pipeline';
 	import PopulationClass from '$lib/components/PopulationClass.svelte';
 	import type { ModelClass, ClassMember } from '$lib/domain/modelClass';
@@ -283,6 +283,20 @@
 		return () => clearInterval(interval);
 	});
 
+	// Orologio che avanza ogni secondo, indipendente dal polling (che gira ogni
+	// 2s) — serve solo a far scorrere visivamente il tempo trascorso senza dover
+	// aspettare la prossima risposta del server.
+	let now = $state(Date.now());
+	$effect(() => {
+		if (!currentJob?.startedAt) return;
+		const tick = setInterval(() => (now = Date.now()), 1000);
+		return () => clearInterval(tick);
+	});
+
+	let elapsedSeconds = $derived(
+		currentJob?.startedAt ? Math.max(0, Math.floor((now - new Date(currentJob.startedAt).getTime()) / 1000)) : 0
+	);
+
 	async function fetchModelClass() {
 		try {
 			const res = await fetch(`/api/pipelines/${pipelineId}/population/class`, {
@@ -369,27 +383,6 @@
 
 	function downloadCertificate() {
 		// TODO: collegare al vero download quando ci sarà un backend reale.
-	}
-
-	let settingsTargetPhase = $state<PipelinePhaseDetail | null>(null);
-
-	async function saveConfig(config: Record<string, string | number>) {
-		if (!settingsTargetPhase || !pipeline) return;
-		const index = settingsTargetPhase.index;
-		settingsTargetPhase = null;
-		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${index}/config`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
-				body: JSON.stringify({ config })
-			});
-			if (res.ok) pipeline.phases[index].phaseConfig = config;
-		} catch {
-			error = 'Impossibile salvare le impostazioni.';
-		}
 	}
 
 	async function retryMember(member: ClassMember) {
@@ -543,9 +536,7 @@
 							<button
 								class="secondary-btn"
 								type="button"
-								disabled={selectedPhase.configLocked}
-								title={selectedPhase.configLocked ? m.pipeline_settings_locked_hint() : ''}
-								onclick={() => (settingsTargetPhase = selectedPhase)}
+								onclick={() => goto(`/pipeline/${pipelineId}/phase/${selectedPhase.index}/settings`)}
 							>
 								{m.pipeline_settings()}
 							</button>
@@ -589,6 +580,12 @@
 								<div class="info-box">
 									<div class="info-label">{m.pipeline_estimated_time_label()}</div>
 									<div class="info-value">{estimatedTimeLabel(selectedPhase.estimatedMinutes)}</div>
+								</div>
+							{/if}
+							{#if currentJob?.startedAt}
+								<div class="info-box">
+									<div class="info-label">{m.pipeline_elapsed_time_label()}</div>
+									<div class="info-value">{elapsedTimeLabel(elapsedSeconds)}</div>
 								</div>
 							{/if}
 						</div>
@@ -790,15 +787,6 @@
 		danger
 		onConfirm={confirmDeleteMember}
 		onCancel={() => (memberToDelete = null)}
-	/>
-{/if}
-
-{#if settingsTargetPhase}
-	<PhaseSettingsModal
-		title={m.pipeline_settings_modal_title()}
-		config={settingsTargetPhase.phaseConfig}
-		onSave={saveConfig}
-		onCancel={() => (settingsTargetPhase = null)}
 	/>
 {/if}
 

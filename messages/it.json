@@ -305,9 +305,14 @@
 	"review_all_done_message": "Hai revisionato tutti i task disponibili in questa coda.",
 	"pipeline_settings": "Impostazioni",
 	"pipeline_start_phase": "Avvia fase",
-	"pipeline_settings_locked_hint": "Bloccate dopo il primo avvio — riesegui la fase con gli stessi parametri per evitare incongruenze.",
-	"pipeline_settings_modal_title": "Impostazioni fase",
+	"pipeline_settings_locked_hint": "Bloccati mentre la fase è in esecuzione. Puoi modificarli di nuovo dopo un'interruzione o al termine, prima di un'eventuale riesecuzione.",
 	"pipeline_settings_save": "Salva",
 	"pipeline_settings_cancel": "Annulla",
-	"pipeline_not_started_label": "Non ancora avviata"
+	"pipeline_not_started_label": "Non ancora avviata",
+	"pipeline_settings_page_title": "Impostazioni fase",
+	"pipeline_settings_back": "Torna alla pipeline",
+	"pipeline_settings_make_default_label": "Rendi questi parametri il default per le prossime pipeline",
+	"pipeline_elapsed_time_label": "Tempo trascorso",
+	"pipeline_elapsed_seconds": "{seconds}s",
+	"pipeline_elapsed_minutes_seconds": "{minutes}m {seconds}s"
 }

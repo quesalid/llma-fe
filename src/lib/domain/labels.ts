@@ -121,6 +121,15 @@ export function estimatedTimeLabel(minutes: number): string {
 	return m.pipeline_estimated_time({ minutes });
 }
 
+// "12s" oppure "2m 15s" — tempo effettivo trascorso dall'avvio del job, aggiornato
+// lato client ogni secondo mentre la fase è in esecuzione.
+export function elapsedTimeLabel(totalSeconds: number): string {
+	const minutes = Math.floor(totalSeconds / 60);
+	const seconds = totalSeconds % 60;
+	if (minutes === 0) return m.pipeline_elapsed_seconds({ seconds });
+	return m.pipeline_elapsed_minutes_seconds({ minutes, seconds });
+}
+
 // "~2h 10min" oppure "~8 min" — usata nel modale di scelta locale/cloud.
 export function computeDurationLabel(minutes: number): string {
 	if (minutes < 60) return m.compute_duration_minutes({ minutes });

@@ -305,9 +305,15 @@
 	"review_all_done_message": "Vous avez révisé toutes les tâches disponibles dans cette file.",
 	"pipeline_settings": "Paramètres",
 	"pipeline_start_phase": "Démarrer la phase",
-	"pipeline_settings_locked_hint": "Verrouillés après le premier démarrage — relancer la phase réutilise les mêmes paramètres pour éviter les incohérences.",
+	"pipeline_settings_locked_hint": "Verrouillés pendant l'exécution de la phase. Vous pouvez les modifier à nouveau après une interruption ou une fois terminée, avant de la relancer.",
 	"pipeline_settings_modal_title": "Paramètres de la phase",
 	"pipeline_settings_save": "Enregistrer",
 	"pipeline_settings_cancel": "Annuler",
-	"pipeline_not_started_label": "Pas encore démarrée"
+	"pipeline_not_started_label": "Pas encore démarrée",
+	"pipeline_settings_page_title": "Paramètres de la phase",
+	"pipeline_settings_back": "Retour à la pipeline",
+	"pipeline_settings_make_default_label": "Faire de ces paramètres la valeur par défaut pour les futures pipelines",
+	"pipeline_elapsed_time_label": "Temps écoulé",
+	"pipeline_elapsed_seconds": "{seconds}s",
+	"pipeline_elapsed_minutes_seconds": "{minutes}m {seconds}s"
 }

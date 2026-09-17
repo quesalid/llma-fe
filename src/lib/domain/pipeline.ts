@@ -118,9 +118,11 @@ export type PipelinePhaseDetail = {
 	// tramite il bottone "Impostazioni" finché la fase non è mai stata avviata).
 	// Chiave/valore generici perché variano per tipo di fase.
 	phaseConfig: Record<string, string | number>;
-	// Una volta avviata la fase per la prima volta, la configurazione si blocca
-	// per sempre — anche dopo Interrompi/Riesegui, per evitare incongruenze tra
-	// tentativi diversi della stessa fase.
+	// Bloccata SOLO mentre la fase è effettivamente in esecuzione (in_progress o
+	// paused) — evita di cambiare i parametri a metà di un run. Un Riesegui la
+	// riporta a 'todo' e sblocca di nuovo la configurazione, perché magari i
+	// parametri precedenti hanno prodotto una metrica insoddisfacente e l'utente
+	// vuole correggerli prima di ripartire.
 	configLocked: boolean;
 	// Formato di export scelto dall'utente prima di avviare il Deployment (vedi
 	// DeploymentFormat sotto). Assente finché la scelta non è stata fatta.
@@ -225,14 +227,59 @@ export const SIMPLE_START_PHASE_TYPES: PipelinePhaseType[] = [
 
 // Parametri di default per fase, popolati alla creazione della pipeline. Solo
 // presentazione/demo — nomi e valori NON tradotti (sono chiavi tecniche).
+// Valori da "Parametri di default per fase" (documento di lavoro separato da HLD/
+// Specifica Tecnico-Funzionale, non ancora in baseline — stesso status delle
+// soglie di gate in DEC-01: prima proposta plausibile, da confermare).
+// Nota: il documento numera le fasi con RAG=1 e Fine-tuning=2, invertito rispetto
+// al nostro PHASE_ORDER (fine_tuning=1, rag=2) — i parametri sono assegnati per
+// TIPO di fase (contenuto della tabella), non per il numero scritto nel documento.
+// Alcuni campi del documento sono descrittivi/compositi (es. "modello student",
+// "categorie sensibili monitorate") e non semplici valori numerici/testuali: sono
+// stati omessi o semplificati in una singola stringa per restare compatibili con
+// l'editor generico chiave/valore.
 export const DEFAULT_PHASE_CONFIG: Record<PipelinePhaseType, Record<string, string | number>> = {
-	distillation: { teacher_model: 'gpt-4o', temperature: 0.7 },
-	fine_tuning: { learning_rate: 0.0002, epochs: 3, batch_size: 16 },
-	rag: { chunk_size: 512, top_k: 5 },
-	rlhf_dpo: { beta: 0.1, epochs: 1 },
-	tool_use: { max_tool_calls: 5 },
-	evaluation: { benchmark_suite: 'domain-v1' },
-	guardrails: { safety_threshold: 0.9 },
+	distillation: {
+		num_synthetic_prompts: 3000,
+		teacher_temperature: 0.9,
+		learning_rate: 0.00002,
+		epochs: 3,
+		batch_size: 'auto',
+		seed: 'random'
+	},
+	rag: {
+		chunk_size: 512,
+		chunk_overlap: 50,
+		top_k: 5,
+		reranking_enabled: 'true',
+		min_similarity_threshold: 0.7
+	},
+	fine_tuning: {
+		lora_rank: 16,
+		lora_alpha: 32,
+		learning_rate: 0.0001,
+		epochs: 3,
+		target_layers: 'q_proj,v_proj'
+	},
+	rlhf_dpo: {
+		beta: 0.1,
+		learning_rate: 0.000005,
+		min_pairs_before_training: 150,
+		judge: 'teacher_as_judge_with_human_sampling',
+		epochs: 1
+	},
+	tool_use: {
+		test_prompts_per_tool: 30,
+		review_confidence_threshold: 0.7
+	},
+	evaluation: {
+		benchmark_size: 150,
+		min_improvement_over_baseline_pct: 10
+	},
+	guardrails: {
+		abstention_confidence_threshold: 0.65,
+		sensitive_categories: 'harmful_content,personal_data',
+		violation_behavior: 'human_escalation'
+	},
 	population: {},
 	deployment: {}
 };

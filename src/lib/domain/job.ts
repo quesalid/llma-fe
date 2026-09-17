@@ -58,6 +58,9 @@ export type JobDetail = {
 	// Dove sta girando: valorizzato solo per fasi "pesanti" che hanno chiesto la scelta
 	// locale/cloud all'avvio (vedi ComputeLocation in domain/pipeline.ts).
 	location?: 'local' | 'cloud';
+	// Quando il job è passato a 'in_progress' (ISO 8601 UTC) — per calcolare il
+	// tempo effettivo trascorso lato client, in tempo reale.
+	startedAt?: string;
 };
 
 // Mappa PipelinePhaseType -> PluginType per sapere quale plugin lanciare per ogni fase.

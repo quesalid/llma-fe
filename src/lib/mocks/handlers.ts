@@ -20,6 +20,19 @@ import {
 	SIMPLE_START_PHASE_TYPES
 } from '$lib/domain/pipeline';
 import type { JobDetail } from '$lib/domain/job';
+
+// Default globali "vivi": partono dai valori del documento di riferimento
+// (DEFAULT_PHASE_CONFIG) ma possono essere promossi dall'utente da qualunque
+// pipeline ("rendi default per le prossime pipeline"), quindi si aggiornano nel
+// tempo. Ogni nuova pipeline eredita QUESTI valori, non la costante statica.
+const GLOBAL_PHASE_DEFAULTS: Record<PipelinePhaseType, Record<string, string | number>> =
+	PHASE_ORDER.reduce(
+		(acc, phaseType) => {
+			acc[phaseType] = { ...DEFAULT_PHASE_CONFIG[phaseType] };
+			return acc;
+		},
+		{} as Record<PipelinePhaseType, Record<string, string | number>>
+	);
 import { PHASE_TO_PLUGIN } from '$lib/domain/job';
 import type { Criticality, ClassMember, ModelClass } from '$lib/domain/modelClass';
 import { recommendedClassSize, CLASS_MEMBER_PHASE_RANGE } from '$lib/domain/modelClass';
@@ -286,7 +299,7 @@ function buildPhase(
 		index,
 		phaseType,
 		status,
-		phaseConfig: { ...DEFAULT_PHASE_CONFIG[phaseType] },
+		phaseConfig: { ...GLOBAL_PHASE_DEFAULTS[phaseType] },
 		configLocked: status !== 'todo', // le fasi seed già avviate/concluse sono bloccate
 		...extra
 	};
@@ -583,6 +596,10 @@ function tickJobs(): void {
 			// Non azzeriamo progressPercent qui: se il job era stato interrotto durante
 			// l'esecuzione e poi ripreso, deve ripartire da dove si era fermato, non da zero.
 			if (job.progressPercent === undefined) job.progressPercent = 0;
+			// startedAt si valorizza solo la prima volta: se il job riprende da una
+			// pausa, il tempo trascorso deve continuare a contare da quando è
+			// davvero iniziato, non ripartire da zero.
+			if (!job.startedAt) job.startedAt = new Date().toISOString();
 		} else if (job.status === 'in_progress') {
 			job.progressPercent = Math.min(100, (job.progressPercent ?? 0) + 20);
 			if (job.progressPercent >= 100) {
@@ -941,7 +958,7 @@ export const handlers = [
 			index,
 			phaseType,
 			status: 'todo',
-			phaseConfig: { ...DEFAULT_PHASE_CONFIG[phaseType] },
+			phaseConfig: { ...GLOBAL_PHASE_DEFAULTS[phaseType] },
 			configLocked: false
 		}));
 
@@ -1138,10 +1155,13 @@ export const handlers = [
 		detail.phases[index] = {
 			...detail.phases[index],
 			// Le fasi "semplici" tornano 'todo' e aspettano un nuovo click su "Avvia
-			// fase" — con gli stessi parametri di prima, dato che configLocked resta
-			// true (non lo tocchiamo qui). Popolazione/Deployment restano 'in_progress'
-			// perché hanno una loro schermata di setup che riparte subito.
+			// fase". Sblocchiamo anche la configurazione: magari i parametri usati
+			// nel run precedente hanno prodotto una metrica insoddisfacente, e
+			// l'utente vuole correggerli prima di ripartire. Popolazione/Deployment
+			// restano 'in_progress' perché hanno una loro schermata di setup che
+			// riparte subito.
 			status: isSimplePhase ? 'todo' : 'in_progress',
+			configLocked: isSimplePhase ? false : detail.phases[index].configLocked,
 			estimatedMinutes: isSimplePhase ? undefined : 30,
 			metrics: undefined,
 			artifacts: undefined,
@@ -1237,7 +1257,10 @@ export const handlers = [
 		const id = params.id as string;
 		const index = Number(params.index);
 		const detail = PIPELINE_DETAILS.get(id);
-		const body = (await request.json()) as { config: Record<string, string | number> };
+		const body = (await request.json()) as {
+			config: Record<string, string | number>;
+			makeDefault?: boolean;
+		};
 
 		const phase = detail?.phases[index];
 		if (!detail || !phase) return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
@@ -1246,6 +1269,13 @@ export const handlers = [
 		}
 
 		phase.phaseConfig = body.config;
+
+		// "Rendi default per le prossime pipeline": aggiorna solo il default globale
+		// per questo tipo di fase — non tocca altre pipeline già esistenti, solo
+		// quelle create da qui in avanti.
+		if (body.makeDefault) {
+			GLOBAL_PHASE_DEFAULTS[phase.phaseType] = { ...body.config };
+		}
 
 		return HttpResponse.json(phase);
 	}),

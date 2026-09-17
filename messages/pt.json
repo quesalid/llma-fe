@@ -305,9 +305,15 @@
 	"review_all_done_message": "Você revisou todas as tarefas disponíveis nesta fila.",
 	"pipeline_settings": "Configurações",
 	"pipeline_start_phase": "Iniciar fase",
-	"pipeline_settings_locked_hint": "Bloqueado após o primeiro início — reexecutar a fase reutiliza os mesmos parâmetros para evitar inconsistências.",
+	"pipeline_settings_locked_hint": "Bloqueado enquanto a fase está em execução. Você pode editá-los novamente após uma interrupção ou ao concluir, antes de executá-la novamente.",
 	"pipeline_settings_modal_title": "Configurações da fase",
 	"pipeline_settings_save": "Salvar",
 	"pipeline_settings_cancel": "Cancelar",
-	"pipeline_not_started_label": "Ainda não iniciada"
+	"pipeline_not_started_label": "Ainda não iniciada",
+	"pipeline_settings_page_title": "Configurações da fase",
+	"pipeline_settings_back": "Voltar à pipeline",
+	"pipeline_settings_make_default_label": "Tornar estes parâmetros o padrão para futuras pipelines",
+	"pipeline_elapsed_time_label": "Tempo decorrido",
+	"pipeline_elapsed_seconds": "{seconds}s",
+	"pipeline_elapsed_minutes_seconds": "{minutes}m {seconds}s"
 }

@@ -305,9 +305,15 @@
 	"review_all_done_message": "You've reviewed every task available in this queue.",
 	"pipeline_settings": "Settings",
 	"pipeline_start_phase": "Start phase",
-	"pipeline_settings_locked_hint": "Locked after the first start — rerunning the phase reuses the same parameters to avoid inconsistencies.",
+	"pipeline_settings_locked_hint": "Locked while the phase is running. You can edit them again after an interruption or once it finishes, before rerunning it.",
 	"pipeline_settings_modal_title": "Phase settings",
 	"pipeline_settings_save": "Save",
 	"pipeline_settings_cancel": "Cancel",
-	"pipeline_not_started_label": "Not started yet"
+	"pipeline_not_started_label": "Not started yet",
+	"pipeline_settings_page_title": "Phase settings",
+	"pipeline_settings_back": "Back to pipeline",
+	"pipeline_settings_make_default_label": "Make these parameters the default for future pipelines",
+	"pipeline_elapsed_time_label": "Elapsed time",
+	"pipeline_elapsed_seconds": "{seconds}s",
+	"pipeline_elapsed_minutes_seconds": "{minutes}m {seconds}s"
 }

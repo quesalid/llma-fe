@@ -305,9 +305,15 @@
 	"review_all_done_message": "Sie haben alle verfügbaren Aufgaben in dieser Warteschlange überprüft.",
 	"pipeline_settings": "Einstellungen",
 	"pipeline_start_phase": "Phase starten",
-	"pipeline_settings_locked_hint": "Nach dem ersten Start gesperrt — beim erneuten Ausführen der Phase werden dieselben Parameter verwendet, um Inkonsistenzen zu vermeiden.",
+	"pipeline_settings_locked_hint": "Gesperrt, während die Phase läuft. Sie können sie nach einer Unterbrechung oder nach Abschluss wieder bearbeiten, bevor Sie die Phase erneut ausführen.",
 	"pipeline_settings_modal_title": "Phaseneinstellungen",
 	"pipeline_settings_save": "Speichern",
 	"pipeline_settings_cancel": "Abbrechen",
-	"pipeline_not_started_label": "Noch nicht gestartet"
+	"pipeline_not_started_label": "Noch nicht gestartet",
+	"pipeline_settings_page_title": "Phaseneinstellungen",
+	"pipeline_settings_back": "Zurück zur Pipeline",
+	"pipeline_settings_make_default_label": "Diese Parameter als Standard für zukünftige Pipelines festlegen",
+	"pipeline_elapsed_time_label": "Verstrichene Zeit",
+	"pipeline_elapsed_seconds": "{seconds}s",
+	"pipeline_elapsed_minutes_seconds": "{minutes}m {seconds}s"
 }

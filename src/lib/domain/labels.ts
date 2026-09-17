@@ -7,7 +7,8 @@ import type {
 	ThresholdStatus,
 	MetricType,
 	ArtifactType,
-	DeploymentFormat
+	DeploymentFormat,
+	PhaseParamDef
 } from './pipeline';
 import type { JobStatus, PluginType } from './job';
 import type { Criticality } from './modelClass';
@@ -353,4 +354,32 @@ export function deploymentFormatLabel(format: DeploymentFormat): string {
 		case 'weights_only':
 			return m.deployment_format_weights_only();
 	}
+}
+
+// Accesso dinamico ai messaggi: con ~40 parametri su 7 fasi, scrivere uno switch
+// per ciascuno sarebbe enorme e fragile. Le chiavi seguono una convenzione fissa
+// (param_desc_<fase>_<parametro>, param_option_<fase>_<parametro>_<opzione>),
+// generata comunque da Paraglide indipendentemente da come viene letta qui.
+type MessageFn = (...args: any[]) => string;
+function messageOrEmpty(key: string): string {
+	const fn = (m as unknown as Record<string, MessageFn>)[key];
+	return fn ? fn() : '';
+}
+
+// Descrizione del parametro (colonna "Descrizione" del documento di riferimento).
+export function paramDescription(phaseType: PipelinePhaseType, key: string): string {
+	return messageOrEmpty(`param_desc_${phaseType}_${key}`);
+}
+
+// Etichetta tradotta di un'opzione di un parametro 'select' (es. "active" -> "Attivo").
+export function paramOptionLabel(phaseType: PipelinePhaseType, key: string, option: string): string {
+	const label = messageOrEmpty(`param_option_${phaseType}_${key}_${option}`);
+	return label || option;
+}
+
+// "Valori consigliati: 1.000–10.000" per i parametri numerici con min/max —
+// i parametri 'select' non ne hanno bisogno (le opzioni stesse sono il vincolo).
+export function paramRangeHint(def: PhaseParamDef): string {
+	if (def.type !== 'number' || def.min === undefined || def.max === undefined) return '';
+	return m.param_range_hint({ min: def.min, max: def.max });
 }

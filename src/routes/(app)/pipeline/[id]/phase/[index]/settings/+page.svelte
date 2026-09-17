@@ -4,7 +4,14 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineDetail, PipelinePhaseDetail } from '$lib/domain/pipeline';
-	import { phaseNumberLabel, phaseTitleLabel } from '$lib/domain/labels';
+	import { PHASE_PARAM_SCHEMA } from '$lib/domain/pipeline';
+	import {
+		phaseNumberLabel,
+		phaseTitleLabel,
+		paramDescription,
+		paramOptionLabel,
+		paramRangeHint
+	} from '$lib/domain/labels';
 
 	const pipelineId = page.params.id;
 	const phaseIndex = Number(page.params.index);
@@ -12,6 +19,7 @@
 	let pipeline = $state<PipelineDetail | null>(null);
 	let phase = $state<PipelinePhaseDetail | null>(null);
 	let draft = $state<Record<string, string | number>>({});
+	let paramDefs = $derived(phase ? PHASE_PARAM_SCHEMA[phase.phaseType] : []);
 	let makeDefault = $state(false);
 	let loading = $state(true);
 	let saving = $state(false);
@@ -93,18 +101,40 @@
 			{/if}
 
 			<div class="fields">
-				{#each Object.entries(draft) as [key, value]}
-					{@const isNumber = typeof value === 'number'}
+				{#each paramDefs as def}
 					<div class="field">
-						<label for={key}>{key}</label>
-						<input
-							id={key}
-							type={isNumber ? 'number' : 'text'}
-							step={isNumber ? 'any' : undefined}
-							value={value}
-							disabled={phase.configLocked}
-							oninput={(e) => updateField(key, (e.target as HTMLInputElement).value, isNumber)}
-						/>
+						<label for={def.key}>{def.key}</label>
+						{#if paramDescription(phase.phaseType, def.key)}
+							<p class="field-description">{paramDescription(phase.phaseType, def.key)}</p>
+						{/if}
+
+						{#if def.type === 'select'}
+							<select
+								id={def.key}
+								value={draft[def.key]}
+								disabled={phase.configLocked}
+								onchange={(e) => (draft[def.key] = (e.target as HTMLSelectElement).value)}
+							>
+								{#each def.options ?? [] as option}
+									<option value={option}>{paramOptionLabel(phase.phaseType, def.key, option)}</option>
+								{/each}
+							</select>
+						{:else}
+							<input
+								id={def.key}
+								type={def.type === 'number' ? 'number' : 'text'}
+								min={def.min}
+								max={def.max}
+								step={def.step ?? (def.type === 'number' ? 'any' : undefined)}
+								value={draft[def.key]}
+								disabled={phase.configLocked}
+								oninput={(e) =>
+									updateField(def.key, (e.target as HTMLInputElement).value, def.type === 'number')}
+							/>
+							{#if paramRangeHint(def)}
+								<p class="field-range">{paramRangeHint(def)}</p>
+							{/if}
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -198,13 +228,27 @@
 
 	.field label {
 		display: block;
-		margin-bottom: 6px;
+		margin-bottom: 4px;
 		font-size: 13px;
 		color: #6b7280;
 		font-family: monospace;
 	}
 
-	.field input {
+	.field-description {
+		margin: 0 0 8px;
+		font-size: 13px;
+		color: #6b7280;
+		line-height: 1.5;
+	}
+
+	.field-range {
+		margin: 6px 0 0;
+		font-size: 12px;
+		color: #a39d8c;
+	}
+
+	.field input,
+	.field select {
 		width: 100%;
 		box-sizing: border-box;
 		padding: 10px 12px;
@@ -212,9 +256,11 @@
 		border: 1px solid #c9c3b4;
 		border-radius: 8px;
 		font-family: inherit;
+		background: #ffffff;
 	}
 
-	.field input:disabled {
+	.field input:disabled,
+	.field select:disabled {
 		background: #ece7dc;
 		color: #6b7280;
 	}

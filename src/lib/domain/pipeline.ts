@@ -225,61 +225,112 @@ export const SIMPLE_START_PHASE_TYPES: PipelinePhaseType[] = [
 	'guardrails'
 ];
 
-// Parametri di default per fase, popolati alla creazione della pipeline. Solo
-// presentazione/demo — nomi e valori NON tradotti (sono chiavi tecniche).
-// Valori da "Parametri di default per fase" (documento di lavoro separato da HLD/
-// Specifica Tecnico-Funzionale, non ancora in baseline — stesso status delle
-// soglie di gate in DEC-01: prima proposta plausibile, da confermare).
-// Nota: il documento numera le fasi con RAG=1 e Fine-tuning=2, invertito rispetto
-// al nostro PHASE_ORDER (fine_tuning=1, rag=2) — i parametri sono assegnati per
-// TIPO di fase (contenuto della tabella), non per il numero scritto nel documento.
-// Alcuni campi del documento sono descrittivi/compositi (es. "modello student",
-// "categorie sensibili monitorate") e non semplici valori numerici/testuali: sono
-// stati omessi o semplificati in una singola stringa per restare compatibili con
-// l'editor generico chiave/valore.
-export const DEFAULT_PHASE_CONFIG: Record<PipelinePhaseType, Record<string, string | number>> = {
-	distillation: {
-		num_synthetic_prompts: 3000,
-		teacher_temperature: 0.9,
-		learning_rate: 0.00002,
-		epochs: 3,
-		batch_size: 'auto',
-		seed: 'random'
-	},
-	rag: {
-		chunk_size: 512,
-		chunk_overlap: 50,
-		top_k: 5,
-		reranking_enabled: 'true',
-		min_similarity_threshold: 0.7
-	},
-	fine_tuning: {
-		lora_rank: 16,
-		lora_alpha: 32,
-		learning_rate: 0.0001,
-		epochs: 3,
-		target_layers: 'q_proj,v_proj'
-	},
-	rlhf_dpo: {
-		beta: 0.1,
-		learning_rate: 0.000005,
-		min_pairs_before_training: 150,
-		judge: 'teacher_as_judge_with_human_sampling',
-		epochs: 1
-	},
-	tool_use: {
-		test_prompts_per_tool: 30,
-		review_confidence_threshold: 0.7
-	},
-	evaluation: {
-		benchmark_size: 150,
-		min_improvement_over_baseline_pct: 10
-	},
-	guardrails: {
-		abstention_confidence_threshold: 0.65,
-		sensitive_categories: 'harmful_content,personal_data',
-		violation_behavior: 'human_escalation'
-	},
-	population: {},
-	deployment: {}
+// Definizione di un singolo parametro di fase: tipo di controllo UI, default,
+// vincoli (min/max per i numerici, opzioni per i select). Descrizione e range
+// mostrati in pagina sono tradotti tramite domain/labels.ts — qui ci sono solo
+// dati, mai testo per l'utente.
+export type PhaseParamType = 'number' | 'text' | 'select';
+
+export type PhaseParamDef = {
+	key: string;
+	type: PhaseParamType;
+	default: string | number;
+	min?: number; // solo per 'number'
+	max?: number; // solo per 'number'
+	step?: number; // solo per 'number'
+	options?: string[]; // solo per 'select' — valori NON tradotti, le etichette sì
 };
+
+// Schema completo per fase, da "Parametri di default per fase" (documento di
+// lavoro separato da HLD/Specifica Tecnico-Funzionale, non ancora in baseline —
+// stesso status delle soglie di gate in DEC-01: prima proposta plausibile, da
+// confermare). Il documento numera le fasi con RAG=1 e Fine-tuning=2, invertito
+// rispetto al nostro PHASE_ORDER (fine_tuning=1, rag=2) — i parametri sono
+// assegnati per TIPO di fase (contenuto della tabella), non per il numero scritto
+// nel documento. "Modello student" (fase 0) non è qui: è già deciso dal livello
+// Veloce/Bilanciato/Massima qualità scelto nel wizard (AGENT_MODEL_BY_TIER).
+export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
+	distillation: [
+		{ key: 'num_synthetic_prompts', type: 'number', default: 3000, min: 1000, max: 10000 },
+		{ key: 'teacher_temperature', type: 'number', default: 0.9, min: 0.7, max: 1.1, step: 0.1 },
+		{ key: 'learning_rate', type: 'number', default: 0.00002, min: 0.00001, max: 0.00005 },
+		{ key: 'epochs', type: 'number', default: 3, min: 1, max: 5 },
+		{ key: 'batch_size', type: 'text', default: 'auto' }, // range "tipicamente 4-32" è solo indicativo: il default è auto-rilevato, non un numero fisso
+		{ key: 'seed', type: 'text', default: 'random' } // range "intero qualsiasi": nessun vincolo sensato da applicare
+	],
+	rag: [
+		{ key: 'chunk_size', type: 'number', default: 512, min: 256, max: 1024 },
+		{ key: 'chunk_overlap', type: 'number', default: 50, min: 0, max: 100 },
+		{ key: 'top_k', type: 'number', default: 5, min: 3, max: 10 },
+		{ key: 'reranking_enabled', type: 'select', default: 'active', options: ['active', 'inactive'] },
+		{ key: 'min_similarity_threshold', type: 'number', default: 0.7, min: 0.5, max: 0.85, step: 0.05 }
+	],
+	fine_tuning: [
+		{ key: 'lora_rank', type: 'number', default: 16, min: 8, max: 64 },
+		{ key: 'lora_alpha', type: 'number', default: 32, min: 16, max: 64 },
+		{ key: 'learning_rate', type: 'number', default: 0.0001, min: 0.00005, max: 0.0003 },
+		{ key: 'epochs', type: 'number', default: 3, min: 2, max: 5 },
+		{
+			key: 'target_layers',
+			type: 'select',
+			default: 'attention_only',
+			options: ['attention_only', 'attention_mlp']
+		}
+	],
+	rlhf_dpo: [
+		{ key: 'beta', type: 'number', default: 0.1, min: 0.05, max: 0.3, step: 0.01 },
+		{ key: 'learning_rate', type: 'number', default: 0.000005, min: 0.000001, max: 0.00001 },
+		{ key: 'min_pairs_before_training', type: 'number', default: 150, min: 50, max: 300 },
+		{
+			key: 'judge',
+			type: 'select',
+			default: 'mixed',
+			options: ['teacher_as_judge', 'human_reviewer', 'mixed']
+		},
+		{ key: 'epochs', type: 'number', default: 1, min: 1, max: 2 }
+	],
+	tool_use: [
+		{ key: 'test_prompts_per_tool', type: 'number', default: 30, min: 15, max: 50 },
+		{
+			key: 'review_confidence_threshold',
+			type: 'number',
+			default: 0.7,
+			min: 0.6,
+			max: 0.8,
+			step: 0.05
+		}
+	],
+	evaluation: [
+		{ key: 'benchmark_size', type: 'number', default: 150, min: 80, max: 300 },
+		{ key: 'min_improvement_over_baseline_pct', type: 'number', default: 10, min: 5, max: 15 }
+	],
+	guardrails: [
+		{
+			key: 'abstention_confidence_threshold',
+			type: 'number',
+			default: 0.65,
+			min: 0.55,
+			max: 0.75,
+			step: 0.05
+		},
+		{ key: 'sensitive_categories', type: 'text', default: 'harmful_content,personal_data' }, // "Set base, estendibile per dominio": elenco libero, non un range numerico
+		{
+			key: 'violation_behavior',
+			type: 'select',
+			default: 'human_escalation',
+			options: ['human_escalation', 'block', 'auto_correct']
+		}
+	],
+	population: [],
+	deployment: []
+};
+
+// Derivati dallo schema sopra: { chiave: default } per fase, usato alla
+// creazione della pipeline (vedi GLOBAL_PHASE_DEFAULTS in handlers.ts).
+export const DEFAULT_PHASE_CONFIG: Record<PipelinePhaseType, Record<string, string | number>> =
+	Object.fromEntries(
+		Object.entries(PHASE_PARAM_SCHEMA).map(([phaseType, params]) => [
+			phaseType,
+			Object.fromEntries(params.map((p) => [p.key, p.default]))
+		])
+	) as Record<PipelinePhaseType, Record<string, string | number>>;

@@ -553,6 +553,10 @@ function fakeMetricValue(type: MetricType): { value: string; thresholdStatus: Th
 			const x = Math.round(randomBetween(60, 95));
 			return { value: `${x}%`, thresholdStatus: x >= 85 ? 'above' : x >= 70 ? 'at_limit' : 'below' };
 		}
+		default: {
+			const x = randomBetween(0, 100);
+			return { value: `${x.toFixed(2)}`, thresholdStatus: 'at_limit' };
+		}
 	}
 }
 

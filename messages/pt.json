@@ -354,5 +354,7 @@
 	"param_option_rlhf_dpo_judge_mixed": "Teacher-as-judge com amostragem de verificação humana",
 	"param_option_guardrails_violation_behavior_human_escalation": "Escalonamento para humano",
 	"param_option_guardrails_violation_behavior_block": "Bloqueio",
-	"param_option_guardrails_violation_behavior_auto_correct": "Correção automática"
+	"param_option_guardrails_violation_behavior_auto_correct": "Correção automática",
+	"home_no_pipelines_yet": "Você ainda não tem nenhum pipeline. Crie um para começar.",
+	"home_no_reviews_yet": "Nenhuma revisão atribuída no momento."
 }

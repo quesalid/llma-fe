@@ -86,7 +86,7 @@
 {:else if error}
 	<p class="status-text error">{error}</p>
 {:else}
-	{#if ownedPipelines.length > 0}
+	{#if auth.user?.isAdmin}
 		<div class="card">
 			<div class="card-header">
 				<h1>{m.home_pipelines_title()}</h1>
@@ -97,56 +97,60 @@
 				+ {m.home_new_pipeline()}
 			</button>
 
-			<p class="section-label">{m.home_pipelines_section_label()}</p>
+			{#if ownedPipelines.length > 0}
+				<p class="section-label">{m.home_pipelines_section_label()}</p>
 
-			<div class="rows">
-				{#each ownedPipelines as pipeline (pipeline.id)}
-					<div class="row">
-						<button
-							class="row-icon"
-							type="button"
-							style="background:{pipelineStatusColor(pipeline.status)}"
-							aria-label={pipeline.name}
-							onclick={() => (detailItem = { kind: 'pipeline', item: pipeline })}
-						></button>
-						<div class="row-info">
-							<div class="row-name">{pipeline.name}</div>
-							<div class="row-meta">
-								{pipelineStatusLabel(pipeline.status)} · {phaseNumberLabel(pipeline.phaseNumber)} · {pipelinePhaseLabel(
-									pipeline.phaseType
-								)} — {updatedAtLabel(pipeline.updatedAt)}
+				<div class="rows">
+					{#each ownedPipelines as pipeline (pipeline.id)}
+						<div class="row">
+							<button
+								class="row-icon"
+								type="button"
+								style="background:{pipelineStatusColor(pipeline.status)}"
+								aria-label={pipeline.name}
+								onclick={() => (detailItem = { kind: 'pipeline', item: pipeline })}
+							></button>
+							<div class="row-info">
+								<div class="row-name">{pipeline.name}</div>
+								<div class="row-meta">
+									{pipelineStatusLabel(pipeline.status)} · {phaseNumberLabel(pipeline.phaseNumber)} · {pipelinePhaseLabel(
+										pipeline.phaseType
+									)} — {updatedAtLabel(pipeline.updatedAt)}
+								</div>
 							</div>
+							<button
+								class="secondary-btn"
+								type="button"
+								onclick={() => goto(`/pipeline/${pipeline.id}`)}
+							>
+								{m.home_resume()}
+							</button>
+							<button
+								class="icon-btn"
+								type="button"
+								aria-label={m.home_manage_reviewers_aria()}
+								onclick={() => goto(`/pipeline/${pipeline.id}/reviewers`)}
+							>
+								👤
+							</button>
+							<button
+								class="icon-btn danger"
+								type="button"
+								aria-label={m.home_remove_pipeline_aria()}
+								onclick={() => requestRemovePipeline(pipeline.id, pipeline.name)}
+							>
+								✕
+							</button>
 						</div>
-						<button
-							class="secondary-btn"
-							type="button"
-							onclick={() => goto(`/pipeline/${pipeline.id}`)}
-						>
-							{m.home_resume()}
-						</button>
-						<button
-							class="icon-btn"
-							type="button"
-							aria-label={m.home_manage_reviewers_aria()}
-							onclick={() => goto(`/pipeline/${pipeline.id}/reviewers`)}
-						>
-							👤
-						</button>
-						<button
-							class="icon-btn danger"
-							type="button"
-							aria-label={m.home_remove_pipeline_aria()}
-							onclick={() => requestRemovePipeline(pipeline.id, pipeline.name)}
-						>
-							✕
-						</button>
-					</div>
-				{/each}
-			</div>
+					{/each}
+				</div>
+			{:else}
+				<p class="status-text">{m.home_no_pipelines_yet()}</p>
+			{/if}
 		</div>
 	{/if}
 
-	{#if reviewPipelines.length > 0}
+	{#if auth.user?.isReviewer}
 		<div class="card">
 			<div class="card-header">
 				<div>
@@ -158,38 +162,42 @@
 				{/if}
 			</div>
 
-			<div class="rows">
-				{#each reviewPipelines as queue (queue.id)}
-					<div class="row">
-						<button
-							class="row-icon"
-							type="button"
-							style="background:{queue.color}"
-							aria-label={queue.name}
-							onclick={() => (detailItem = { kind: 'queue', item: queue })}
-						></button>
-						<div class="row-info">
-							<div class="row-name">{queue.name}</div>
-							<div class="row-meta">
-								{m.home_pending_tasks({ count: queue.pendingCount })} · {reviewQueueLabel(
-									queue.queueType
-								)}
+			{#if reviewPipelines.length > 0}
+				<div class="rows">
+					{#each reviewPipelines as queue (queue.id)}
+						<div class="row">
+							<button
+								class="row-icon"
+								type="button"
+								style="background:{queue.color}"
+								aria-label={queue.name}
+								onclick={() => (detailItem = { kind: 'queue', item: queue })}
+							></button>
+							<div class="row-info">
+								<div class="row-name">{queue.name}</div>
+								<div class="row-meta">
+									{m.home_pending_tasks({ count: queue.pendingCount })} · {reviewQueueLabel(
+										queue.queueType
+									)}
+								</div>
 							</div>
+							<button
+								class="primary-btn"
+								type="button"
+								onclick={() => goto(`/review-queue/${queue.id}`)}
+							>
+								{m.home_go_to_queue()}
+							</button>
 						</div>
-						<button
-							class="primary-btn"
-							type="button"
-							onclick={() => goto(`/review-queue/${queue.id}`)}
-						>
-							{m.home_go_to_queue()}
-						</button>
-					</div>
-				{/each}
-			</div>
+					{/each}
+				</div>
+			{:else}
+				<p class="status-text">{m.home_no_reviews_yet()}</p>
+			{/if}
 		</div>
 	{/if}
 
-	{#if ownedPipelines.length === 0 && reviewPipelines.length === 0}
+	{#if !auth.user?.isAdmin && !auth.user?.isReviewer}
 		<div class="card">
 			<p class="status-text">{m.home_empty_state()}</p>
 		</div>

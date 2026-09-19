@@ -354,5 +354,7 @@
 	"param_option_rlhf_dpo_judge_mixed": "以教师模型为评判者并进行人工抽样核实",
 	"param_option_guardrails_violation_behavior_human_escalation": "转交人工处理",
 	"param_option_guardrails_violation_behavior_block": "阻止",
-	"param_option_guardrails_violation_behavior_auto_correct": "自动纠正"
+	"param_option_guardrails_violation_behavior_auto_correct": "自动纠正",
+	"home_no_pipelines_yet": "您还没有任何流水线。创建一个以开始使用。",
+	"home_no_reviews_yet": "目前没有分配的审核任务。"
 }

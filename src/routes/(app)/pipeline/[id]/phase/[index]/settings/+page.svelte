@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { auth } from '$lib/stores/auth.svelte';
+	import { apiFetch } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineDetail, PipelinePhaseDetail } from '$lib/domain/pipeline';
 	import { PHASE_PARAM_SCHEMA } from '$lib/domain/pipeline';
@@ -29,9 +29,7 @@
 		loading = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}`, {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/pipelines/${pipelineId}`);
 			if (!res.ok) {
 				error = 'Impossibile caricare la pipeline.';
 				return;
@@ -61,12 +59,9 @@
 		saving = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${phaseIndex}/config`, {
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/phases/${phaseIndex}/config`, {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ config: draft, makeDefault })
 			});
 			if (!res.ok) {

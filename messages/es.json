@@ -9,6 +9,7 @@
 	"login_button": "Iniciar sesión",
 	"login_button_loading": "Iniciando sesión...",
 	"login_error_generic": "Correo electrónico o contraseña incorrectos. Inténtalo de nuevo.",
+	"login_session_expired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
 	"login_reviewer_line1": "¿Has sido invitado como revisor?",
 	"login_reviewer_line2": "Usa el enlace recibido por correo electrónico para el primer acceso.",
 	"home_pipelines_title": "Tus canalizaciones",

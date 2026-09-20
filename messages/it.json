@@ -9,6 +9,7 @@
 	"login_button": "Accedi",
 	"login_button_loading": "Accesso in corso...",
 	"login_error_generic": "Email o password non corretti. Riprova.",
+	"login_session_expired": "La tua sessione è scaduta. Effettua di nuovo l'accesso.",
 	"login_reviewer_line1": "Sei stato invitato come revisore?",
 	"login_reviewer_line2": "Usa il link ricevuto via email per il primo accesso.",
 	"home_pipelines_title": "Le tue pipeline",

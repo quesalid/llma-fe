@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { auth } from '$lib/stores/auth.svelte';
+	import { apiFetch } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages.js';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { daysSince } from '$lib/utils/time';
@@ -55,9 +55,7 @@
 		loading = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/reviewers`, {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/reviewers`);
 			const data = await res.json();
 			pipelineName = data.pipelineName ?? pipelineId;
 			reviewers = data.reviewers ?? [];
@@ -77,12 +75,9 @@
 		submitting = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/reviewers`, {
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/reviewers`, {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ email: newEmail.trim() })
 			});
 			const data = await res.json();
@@ -113,12 +108,9 @@
 		reviewerToRevoke = null;
 
 		try {
-			const res = await fetch(
+			const res = await apiFetch(
 				`/api/pipelines/${pipelineId}/reviewers/${encodeURIComponent(email)}`,
-				{
-					method: 'DELETE',
-					headers: { Authorization: `Bearer ${auth.token}` }
-				}
+				{ method: 'DELETE' }
 			);
 			const data = await res.json();
 			reviewers = data.reviewers ?? reviewers.filter((r) => r.email !== email);

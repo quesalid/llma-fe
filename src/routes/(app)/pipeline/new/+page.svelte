@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { auth } from '$lib/stores/auth.svelte';
+	import { apiFetch } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { Criticality } from '$lib/domain/modelClass';
 	import {
@@ -83,12 +83,9 @@
 		creating = true;
 		error = '';
 		try {
-			const res = await fetch('/api/pipelines', {
+			const res = await apiFetch('/api/pipelines', {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					name: draft.name,
 					description: draft.description,

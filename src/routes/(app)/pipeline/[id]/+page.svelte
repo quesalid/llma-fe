@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { auth } from '$lib/stores/auth.svelte';
+	import { apiFetch } from '$lib/api/client';
 	import { backend } from '$lib/stores/backend.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineDetail, PipelinePhaseDetail, ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
@@ -61,9 +61,7 @@
 		loading = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}`, {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/pipelines/${pipelineId}`);
 			if (!res.ok) {
 				error = 'Impossibile caricare la pipeline.';
 				return;
@@ -82,9 +80,7 @@
 	// aggiornamenti in background (es. dopo un'azione, o quando il merge finisce).
 	async function refreshDetail() {
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}`, {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/pipelines/${pipelineId}`);
 			if (!res.ok) return;
 			const data: PipelineDetail = await res.json();
 			pipeline = data;
@@ -95,7 +91,7 @@
 	}
 
 	loadDetail();
-	backend.load(auth.token);
+	backend.load();
 
 	function selectPhase(phase: PipelinePhaseDetail) {
 		if (!pipeline) return;
@@ -134,9 +130,8 @@
 	async function doRerun(index: number) {
 		if (!pipeline) return;
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${index}/rerun`, {
-				method: 'POST',
-				headers: { Authorization: `Bearer ${auth.token}` }
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/phases/${index}/rerun`, {
+				method: 'POST'
 			});
 			const data: PipelineDetail = await res.json();
 			pipeline = data;
@@ -149,9 +144,8 @@
 	async function doAdvance(fromIndex: number) {
 		if (!pipeline) return;
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${fromIndex}/advance`, {
-				method: 'POST',
-				headers: { Authorization: `Bearer ${auth.token}` }
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/phases/${fromIndex}/advance`, {
+				method: 'POST'
 			});
 			const data: PipelineDetail = await res.json();
 			pipeline = data;
@@ -164,12 +158,9 @@
 	async function doStart(index: number, location?: ComputeLocation) {
 		if (!pipeline) return;
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${index}/start`, {
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/phases/${index}/start`, {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ location })
 			});
 			const data: PipelineDetail = await res.json();
@@ -186,9 +177,8 @@
 		actionIndex: number
 	) {
 		try {
-			const res = await fetch(
-				`/api/pipelines/${pipelineId}/phases/${startPhase.index}/compute-estimate`,
-				{ headers: { Authorization: `Bearer ${auth.token}` } }
+			const res = await apiFetch(
+				`/api/pipelines/${pipelineId}/phases/${startPhase.index}/compute-estimate`
 			);
 			computeEstimate = await res.json();
 			computeChoicePending = { kind, actionIndex, startPhase };
@@ -245,9 +235,7 @@
 
 	async function fetchCurrentJob(phaseIndex: number) {
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/phases/${phaseIndex}/job`, {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/phases/${phaseIndex}/job`);
 			const data = await res.json();
 			currentJob = data.job ?? null;
 
@@ -299,9 +287,7 @@
 
 	async function fetchModelClass() {
 		try {
-			const res = await fetch(`/api/pipelines/${pipelineId}/population/class`, {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/population/class`);
 			const data = await res.json();
 			modelClass = data.modelClass;
 
@@ -335,12 +321,9 @@
 	async function startPopulation(size: number) {
 		populationActionPending = true;
 		try {
-			await fetch(`/api/pipelines/${pipelineId}/population/start`, {
+			await apiFetch(`/api/pipelines/${pipelineId}/population/start`, {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ size })
 			});
 			await refreshDetail();
@@ -352,10 +335,7 @@
 	async function skipPopulation() {
 		populationActionPending = true;
 		try {
-			await fetch(`/api/pipelines/${pipelineId}/population/skip`, {
-				method: 'POST',
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			await apiFetch(`/api/pipelines/${pipelineId}/population/skip`, { method: 'POST' });
 			await refreshDetail();
 		} finally {
 			populationActionPending = false;
@@ -367,12 +347,9 @@
 	async function exportDeployment(format: DeploymentFormat) {
 		deploymentActionPending = true;
 		try {
-			await fetch(`/api/pipelines/${pipelineId}/deployment/export`, {
+			await apiFetch(`/api/pipelines/${pipelineId}/deployment/export`, {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${auth.token}`
-				},
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ format })
 			});
 			await refreshDetail();
@@ -387,9 +364,9 @@
 
 	async function retryMember(member: ClassMember) {
 		try {
-			const res = await fetch(
+			const res = await apiFetch(
 				`/api/pipelines/${pipelineId}/population/class/members/${member.id}/retry`,
-				{ method: 'POST', headers: { Authorization: `Bearer ${auth.token}` } }
+				{ method: 'POST' }
 			);
 			const data = await res.json();
 			if (res.ok) modelClass = data.modelClass;
@@ -407,9 +384,9 @@
 		const member = memberToDelete;
 		memberToDelete = null;
 		try {
-			const res = await fetch(
+			const res = await apiFetch(
 				`/api/pipelines/${pipelineId}/population/class/members/${member.id}`,
-				{ method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } }
+				{ method: 'DELETE' }
 			);
 			const data = await res.json();
 			if (res.ok) {
@@ -430,9 +407,9 @@
 		if (!selectedPhase || !currentJob || !pipeline) return;
 		jobActionPending = true;
 		try {
-			const res = await fetch(
+			const res = await apiFetch(
 				`/api/pipelines/${pipelineId}/phases/${selectedPhase.index}/job/pause`,
-				{ method: 'POST', headers: { Authorization: `Bearer ${auth.token}` } }
+				{ method: 'POST' }
 			);
 			const data = await res.json();
 			if (res.ok) {
@@ -448,9 +425,9 @@
 		if (!selectedPhase || !currentJob || !pipeline) return;
 		jobActionPending = true;
 		try {
-			const res = await fetch(
+			const res = await apiFetch(
 				`/api/pipelines/${pipelineId}/phases/${selectedPhase.index}/job/resume`,
-				{ method: 'POST', headers: { Authorization: `Bearer ${auth.token}` } }
+				{ method: 'POST' }
 			);
 			const data = await res.json();
 			if (res.ok) {

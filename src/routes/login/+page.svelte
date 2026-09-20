@@ -2,6 +2,7 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { locales, getLocale, setLocale, type Locale } from '$lib/paraglide/runtime.js';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { auth } from '$lib/stores/auth.svelte';
 
 	const localeLabels: Record<string, string> = {
@@ -24,7 +25,7 @@
 	let email = $state('');
 	let password = $state('');
 	let loading = $state(false);
-	let error = $state('');
+	let error = $state(page.url.searchParams.get('expired') ? m.login_session_expired() : '');
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();

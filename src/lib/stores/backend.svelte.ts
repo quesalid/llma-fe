@@ -1,3 +1,5 @@
+import { apiFetch } from '$lib/api/client';
+
 export type BackendInfo = {
 	version: string;
 	status: string;
@@ -19,7 +21,7 @@ let state = $state<BackendState>({ info: null, loading: false, error: null });
 // Evita richieste duplicate se più componenti chiamano load() prima che la prima finisca.
 let inFlight: Promise<void> | null = null;
 
-async function load(token: string | null): Promise<void> {
+async function load(): Promise<void> {
 	if (state.info || inFlight) return inFlight ?? Promise.resolve();
 
 	state.loading = true;
@@ -27,9 +29,7 @@ async function load(token: string | null): Promise<void> {
 
 	inFlight = (async () => {
 		try {
-			const res = await fetch('/api/backend', {
-				headers: token ? { Authorization: `Bearer ${token}` } : {}
-			});
+			const res = await apiFetch('/api/backend');
 
 			if (!res.ok) {
 				state.error = 'BACKEND_INFO_LOAD_FAILED';

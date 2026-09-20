@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { auth } from '$lib/stores/auth.svelte';
+	import { apiFetch } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { ReviewQueueDetail } from '$lib/domain/review';
 	import { phaseNumberLabel, reviewQueueLabel } from '$lib/domain/labels';
@@ -25,9 +25,7 @@
 		loading = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/review-queues/${queueId}`, {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/review-queues/${queueId}`);
 			if (!res.ok) {
 				error = m.review_error_load();
 				return;
@@ -57,10 +55,7 @@
 		submitting = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/review-queues/${queueId}/next`, {
-				method: 'POST',
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch(`/api/review-queues/${queueId}/next`, { method: 'POST' });
 			if (!res.ok) {
 				error = m.review_error_submit();
 				return;

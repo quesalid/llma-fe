@@ -9,6 +9,7 @@
 	"login_button": "Se connecter",
 	"login_button_loading": "Connexion en cours...",
 	"login_error_generic": "Email ou mot de passe incorrect. Veuillez réessayer.",
+	"login_session_expired": "Votre session a expiré. Veuillez vous reconnecter.",
 	"login_reviewer_line1": "Avez-vous été invité en tant que relecteur ?",
 	"login_reviewer_line2": "Utilisez le lien reçu par email pour la première connexion.",
 	"home_pipelines_title": "Vos pipelines",

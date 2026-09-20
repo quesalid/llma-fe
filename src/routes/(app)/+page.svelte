@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { apiFetch } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineStatus, PipelinePhaseType, ReviewQueueType } from '$lib/domain/pipeline';
 	import { pipelineStatusLabel, pipelinePhaseLabel, phaseNumberLabel, reviewQueueLabel, updatedAtLabel } from '$lib/domain/labels';
@@ -40,13 +41,10 @@
 		if (!auth.isLoggedIn) return; // il layout (app) gestisce già il redirect
 
 		try {
-			const res = await fetch('/api/dashboard', {
-				headers: { Authorization: `Bearer ${auth.token}` }
-			});
+			const res = await apiFetch('/api/dashboard');
 
-			if (res.status === 401) {
-				auth.logout();
-				goto('/login');
+			if (!res.ok) {
+				error = m.home_load_error();
 				return;
 			}
 

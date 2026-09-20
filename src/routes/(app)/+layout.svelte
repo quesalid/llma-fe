@@ -12,11 +12,12 @@
 			goto('/login');
 			return;
 		}
-		backend.load(auth.token);
+		auth.startSession();
+		backend.load();
 	});
 
 	function handleLogout() {
-		auth.logout();
+		auth.endSession();
 		goto('/login');
 	}
 </script>

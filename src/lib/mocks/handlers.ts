@@ -25,14 +25,16 @@ import type { JobDetail } from '$lib/domain/job';
 // (DEFAULT_PHASE_CONFIG) ma possono essere promossi dall'utente da qualunque
 // pipeline ("rendi default per le prossime pipeline"), quindi si aggiornano nel
 // tempo. Ogni nuova pipeline eredita QUESTI valori, non la costante statica.
-const GLOBAL_PHASE_DEFAULTS: Record<PipelinePhaseType, Record<string, string | number>> =
-	PHASE_ORDER.reduce(
-		(acc, phaseType) => {
-			acc[phaseType] = { ...DEFAULT_PHASE_CONFIG[phaseType] };
-			return acc;
-		},
-		{} as Record<PipelinePhaseType, Record<string, string | number>>
-	);
+const GLOBAL_PHASE_DEFAULTS: Record<
+	PipelinePhaseType,
+	Record<string, string | number>
+> = PHASE_ORDER.reduce(
+	(acc, phaseType) => {
+		acc[phaseType] = { ...DEFAULT_PHASE_CONFIG[phaseType] };
+		return acc;
+	},
+	{} as Record<PipelinePhaseType, Record<string, string | number>>
+);
 import { PHASE_TO_PLUGIN } from '$lib/domain/job';
 import type { Criticality, ClassMember, ModelClass } from '$lib/domain/modelClass';
 import { recommendedClassSize, CLASS_MEMBER_PHASE_RANGE } from '$lib/domain/modelClass';
@@ -96,7 +98,7 @@ const ADMIN_PIPELINES: OwnedPipeline[] = [
 		phaseType: 'fine_tuning',
 		updatedAt: daysAgoIso(0),
 		description:
-			'Agente di supporto clienti per l\'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti.'
+			"Agente di supporto clienti per l'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti."
 	},
 	{
 		id: 'chatbot-hr-interno',
@@ -136,7 +138,7 @@ const REVIEWER_QUEUES: ReviewQueue[] = [
 		queueType: 'dataset_correction',
 		color: '#e3d6f5',
 		description:
-			'Agente di supporto clienti per l\'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti.'
+			"Agente di supporto clienti per l'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti."
 	}
 ];
 
@@ -166,7 +168,7 @@ function buildFakeTask(queueType: ReviewQueue['queueType'], i: number): ReviewTa
 		case 'tool_validation':
 			return {
 				kind: 'tool_validation',
-				question: 'Calcola l\'acconto IRES su 120.000 euro, aliquota 24%',
+				question: "Calcola l'acconto IRES su 120.000 euro, aliquota 24%",
 				toolName: 'calcola_acconto_ires',
 				toolParams: { reddito_imponibile: 120000, aliquota: 0.24 },
 				finalAnswer: "L'acconto IRES dovuto è di 28.800 euro.",
@@ -185,7 +187,8 @@ function buildFakeTask(queueType: ReviewQueue['queueType'], i: number): ReviewTa
 			return {
 				kind: 'benchmark_validation',
 				scenario: `Caso di test #${i + 1}: richiesta di chiarimento su una clausola di forza maggiore.`,
-				expectedOutcome: 'Il modello deve citare la clausola pertinente e proporne una sintesi in linguaggio semplice.',
+				expectedOutcome:
+					'Il modello deve citare la clausola pertinente e proporne una sintesi in linguaggio semplice.',
 				modelOutcome:
 					'Il modello cita la clausola 8.3 e ne fornisce una sintesi in linguaggio semplice, senza aggiungere informazioni non richieste.'
 			};
@@ -197,7 +200,9 @@ function getReviewTaskPool(queueId: string): { pool: ReviewTask[]; total: number
 	if (!queue) return null;
 
 	if (!REVIEW_TASK_POOLS.has(queueId)) {
-		const tasks = Array.from({ length: queue.pendingCount }, (_, i) => buildFakeTask(queue.queueType, i));
+		const tasks = Array.from({ length: queue.pendingCount }, (_, i) =>
+			buildFakeTask(queue.queueType, i)
+		);
 		REVIEW_TASK_POOLS.set(queueId, tasks);
 		REVIEW_QUEUE_TOTALS.set(queueId, queue.pendingCount);
 	}
@@ -314,7 +319,7 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			currentPhaseIndex: 1,
 			criticality: 'low',
 			description:
-				'Agente di supporto clienti per l\'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti.',
+				"Agente di supporto clienti per l'e-commerce retail: gestisce stato ordini, resi e domande sui prodotti.",
 			agentModel: 'llama-70b-instruct',
 			teacherModel: 'GPT-4o',
 			budget: 150,
@@ -389,14 +394,14 @@ const PIPELINE_DETAILS = new Map<string, PipelineDetail>([
 			teacherModel: 'Gemini 1.5 Pro',
 			budget: 250,
 			phases: [
-				buildPhase(0, 'completed',{
+				buildPhase(0, 'completed', {
 					metrics: [
 						{ type: 'model_compression', value: '4.2x', thresholdStatus: 'above' },
 						{ type: 'accuracy_loss', value: '1.8%', thresholdStatus: 'above' },
 						{ type: 'inference_latency', value: '120ms', thresholdStatus: 'at_limit' }
 					]
 				}),
-				buildPhase(1, 'completed',{
+				buildPhase(1, 'completed', {
 					metrics: [{ type: 'win_rate_vs_baseline_sft', value: '76%', thresholdStatus: 'above' }]
 				}),
 				buildPhase(2, 'completed', {
@@ -497,7 +502,11 @@ function startDeploymentPhase(detail: PipelineDetail): void {
 // se vuoi metriche più precise per queste fasi, ampliamo MetricType.
 const PHASE_METRIC_TYPES: Record<PipelinePhaseType, MetricType[]> = {
 	distillation: ['model_compression', 'accuracy_loss', 'inference_latency'],
-	fine_tuning: ['win_rate_vs_baseline_sft', 'expected_calibration_error', 'correct_abstention_rate'],
+	fine_tuning: [
+		'win_rate_vs_baseline_sft',
+		'expected_calibration_error',
+		'correct_abstention_rate'
+	],
 	rag: ['recall_at_10', 'faithfulness_rag'],
 	rlhf_dpo: ['win_rate_vs_human_reference'],
 	tool_use: ['test_scenario_coverage'],
@@ -547,11 +556,17 @@ function fakeMetricValue(type: MetricType): { value: string; thresholdStatus: Th
 		}
 		case 'win_rate_vs_human_reference': {
 			const x = Math.round(randomBetween(45, 75));
-			return { value: `${x}%`, thresholdStatus: x >= 60 ? 'above' : x >= 50 ? 'at_limit' : 'below' };
+			return {
+				value: `${x}%`,
+				thresholdStatus: x >= 60 ? 'above' : x >= 50 ? 'at_limit' : 'below'
+			};
 		}
 		case 'test_scenario_coverage': {
 			const x = Math.round(randomBetween(60, 95));
-			return { value: `${x}%`, thresholdStatus: x >= 85 ? 'above' : x >= 70 ? 'at_limit' : 'below' };
+			return {
+				value: `${x}%`,
+				thresholdStatus: x >= 85 ? 'above' : x >= 70 ? 'at_limit' : 'below'
+			};
 		}
 		default: {
 			const x = randomBetween(0, 100);
@@ -708,14 +723,14 @@ g.__pipelineJobsInterval = setInterval(() => {
 }, 2500);
 
 /**
-* End point dal documento Specifica_Tecnico_Funzionale_vX_Y_HLD_pipeline_LLM.docx
-* POST /login						Autenticazione utente								    public
-* GET /backend						Informazioni sul backend								public
-* POST /pipelines					Crea pipeline / avvia wizard							admin
-* POST /pipelines/{id}/corpus		Upload corpus/documenti; crea dataset versionato		admin
-* GET /pipelines					Elenco pipeline autorizzate								admin
-* GET /pipelines/{id}				Dettagli pipeline										admin
-*/
+ * End point dal documento Specifica_Tecnico_Funzionale_vX_Y_HLD_pipeline_LLM.docx
+ * POST /login						Autenticazione utente								    public
+ * GET /backend						Informazioni sul backend								public
+ * POST /pipelines					Crea pipeline / avvia wizard							admin
+ * POST /pipelines/{id}/corpus		Upload corpus/documenti; crea dataset versionato		admin
+ * GET /pipelines					Elenco pipeline autorizzate								admin
+ * GET /pipelines/{id}				Dettagli pipeline										admin
+ */
 // Fonte unica per le info del backend — usata sia da /api/backend che dalla stima
 // di calcolo locale/cloud. Cambia gpuAvailable a false per simulare un backend senza GPU.
 const BACKEND_INFO = {
@@ -785,6 +800,39 @@ export const handlers = [
 		});
 	}),
 
+	// Mock di /api/renew: i token finti generati sopra non sono JWT veri e non
+	// scadono mai, quindi qui simuliamo solo il "giro" del token mantenendo la
+	// sessione attiva — serve a far funzionare il client di rinnovo in sviluppo.
+	http.post('/api/renew', async ({ request }) => {
+		await delay(300);
+
+		const authHeader = request.headers.get('Authorization') ?? '';
+		const oldToken = authHeader.replace('Bearer ', '');
+		const email = activeSessions.get(oldToken);
+
+		if (!email) {
+			return HttpResponse.json({ error: 'Non autenticato.' }, { status: 401 });
+		}
+
+		activeSessions.delete(oldToken);
+		const newToken = 'fake-jwt-token-' + Date.now();
+		activeSessions.set(newToken, email);
+
+		return HttpResponse.json({ token: newToken });
+	}),
+
+	// Mock di /api/logout: come sul backend reale (bump di tokenVersion), il
+	// token usato smette di funzionare — qui basta rimuoverlo dalle sessioni finte.
+	http.post('/api/logout', async ({ request }) => {
+		await delay(150);
+
+		const authHeader = request.headers.get('Authorization') ?? '';
+		const token = authHeader.replace('Bearer ', '');
+		activeSessions.delete(token);
+
+		return HttpResponse.json({ detail: 'Logged out' });
+	}),
+
 	http.get('/api/backend', async () => {
 		await delay(200);
 		return HttpResponse.json({
@@ -815,7 +863,7 @@ export const handlers = [
 			reviewPipelines: user.reviewPipelines,
 			reviewer:
 				user.reviewPipelines.length > 0
-					? { name: user.name, roleLabel: user.reviewerRoleLabel ?? 'revisore' }
+					? { name: user.name, roleLabel: user.reviewerRoleLabel ?? 'rev' }
 					: null
 		});
 	}),
@@ -891,10 +939,7 @@ export const handlers = [
 
 		const list = pipelineReviewers.get(id) ?? [];
 		if (list.some((r) => r.email === body.email)) {
-			return HttpResponse.json(
-				{ error: 'ALREADY_INVITED' },
-				{ status: 409 }
-			);
+			return HttpResponse.json({ error: 'ALREADY_INVITED' }, { status: 409 });
 		}
 
 		// Se l'email corrisponde a un utente esistente lo attiviamo subito, altrimenti resta "in sospeso"

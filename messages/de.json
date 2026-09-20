@@ -9,6 +9,7 @@
 	"login_button": "Anmelden",
 	"login_button_loading": "Anmeldung läuft...",
 	"login_error_generic": "Falsche E-Mail oder falsches Passwort. Bitte versuchen Sie es erneut.",
+	"login_session_expired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
 	"login_reviewer_line1": "Wurden Sie als Gutachter eingeladen?",
 	"login_reviewer_line2": "Verwenden Sie den per E-Mail erhaltenen Link für die erste Anmeldung.",
 	"home_pipelines_title": "Ihre Pipelines",

@@ -9,6 +9,7 @@
 	"login_button": "Login",
 	"login_button_loading": "Logging in...",
 	"login_error_generic": "Incorrect email or password. Please try again.",
+	"login_session_expired": "Your session has expired. Please log in again.",
 	"login_reviewer_line1": "Have you been invited as a reviewer?",
 	"login_reviewer_line2": "Use the link received via email for the first login.",
 	"home_pipelines_title": "Your pipelines",

@@ -986,6 +986,7 @@ export const handlers = [
 			criticality: Criticality;
 			modelTier: AgentModelTier;
 			teacherModel: TeacherModelOption;
+			teacherApiKey: string;
 			budget: number;
 		};
 
@@ -1048,6 +1049,42 @@ export const handlers = [
 		}
 
 		return HttpResponse.json(detail);
+	}),
+
+	// Mock di /api/pipelines/:id/corpus: nel mock non serve davvero persistere i
+	// file, basta accettare la richiesta multipart perché il wizard (che carica
+	// il corpus subito dopo aver creato la pipeline) non si blocchi in sviluppo.
+	http.post('/api/pipelines/:id/corpus', async ({ params }) => {
+		await delay(600);
+
+		const id = params.id as string;
+		if (!PIPELINE_DETAILS.has(id)) {
+			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		}
+
+		return HttpResponse.json({ detail: 'Corpus caricato' });
+	}),
+
+	http.delete('/api/pipelines/:id', async ({ request, params }) => {
+		await delay(400);
+
+		const authHeader = request.headers.get('Authorization') ?? '';
+		const token = authHeader.replace('Bearer ', '');
+		const email = activeSessions.get(token);
+		const user = FAKE_USERS.find((u) => u.email === email);
+		if (!user) return HttpResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
+
+		const id = params.id as string;
+		const index = user.ownedPipelines.findIndex((p) => p.id === id);
+		if (index === -1) {
+			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		}
+
+		user.ownedPipelines.splice(index, 1);
+		PIPELINE_DETAILS.delete(id);
+		pipelineReviewers.delete(id);
+
+		return new HttpResponse(null, { status: 204 });
 	}),
 
 	// --- Stima calcolo locale/cloud per le fasi pesanti (fine_tuning, rlhf_dpo) ---

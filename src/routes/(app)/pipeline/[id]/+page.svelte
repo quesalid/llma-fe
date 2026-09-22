@@ -256,8 +256,13 @@
 	$effect(() => {
 		const isAwaitingDeploymentFormat =
 			selectedPhase?.phaseType === 'deployment' && !selectedPhase.deploymentFormat;
+		// Popolazione non ha mai un job proprio (è la classe di modelli a essere
+		// pollata, vedi sotto) — pollare .../job per questa fase interrogherebbe
+		// sempre a vuoto finché resta sulla schermata di setup.
+		const isPopulationPhase = selectedPhase?.phaseType === 'population';
 		const isActive =
 			!isAwaitingDeploymentFormat &&
+			!isPopulationPhase &&
 			(selectedPhase?.status === 'in_progress' || selectedPhase?.status === 'paused');
 		if (!selectedPhase || !isActive) {
 			currentJob = null;
@@ -302,17 +307,52 @@
 		}
 	}
 
-	// Polling della classe di modelli mentre la fase Popolazione è quella corrente
-	// e attiva — stesso principio del polling dei job, ma per i membri della classe.
+	// Sappiamo già se esiste una classe attiva da tracciare? Separato da
+	// `modelClass` stesso (che il polling qui sotto aggiorna) per evitare che
+	// il polling dipenda dal proprio risultato e si auto-inneschi ad ogni
+	// risposta invece che ogni 2.5s.
+	let populationHasActiveClass = $state(false);
+
+	// Un solo controllo quando si entra nella fase Popolazione attiva: scopre se
+	// esiste già una classe (es. dopo un reload a metà di un run) senza dover
+	// pollare in continuazione la schermata di setup prima che l'utente prema
+	// "Avvia" — lì non c'è ancora nulla da tracciare.
 	$effect(() => {
 		const isPopulationActive =
 			selectedPhase?.phaseType === 'population' && selectedPhase.status === 'in_progress';
 		if (!isPopulationActive) {
 			modelClass = null;
+			populationHasActiveClass = false;
 			return;
 		}
 
-		fetchModelClass();
+		let cancelled = false;
+		(async () => {
+			try {
+				const res = await apiFetch(`/api/pipelines/${pipelineId}/population/class`);
+				const data = await res.json();
+				if (cancelled) return;
+				modelClass = data.modelClass;
+				if (modelClass) populationHasActiveClass = true;
+			} catch {
+				// silenzioso: si ritenta al prossimo ingresso in questa fase
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// Polling della classe di modelli SOLO mentre ne esiste davvero una da
+	// tracciare — stesso principio del polling dei job, ma per i membri della
+	// classe. startPopulation() attiva populationHasActiveClass non appena la
+	// classe viene creata.
+	$effect(() => {
+		const isPopulationActive =
+			selectedPhase?.phaseType === 'population' && selectedPhase.status === 'in_progress';
+		if (!isPopulationActive || !populationHasActiveClass) return;
+
 		const interval = setInterval(fetchModelClass, 2500);
 
 		return () => clearInterval(interval);
@@ -326,6 +366,7 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ size })
 			});
+			if (size > 1) populationHasActiveClass = true;
 			await refreshDetail();
 		} finally {
 			populationActionPending = false;

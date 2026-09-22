@@ -19,8 +19,23 @@
 	let draft = $state<NewPipelineDraft>(emptyDraft());
 	let currentStep = $state(1);
 	let creating = $state(false);
+	let uploadingCorpus = $state(false);
 	let error = $state('');
 	let corpusFiles = $state<WizardCorpusFile[]>([]);
+	// Handle reali dei File selezionati, in ordine parallelo a corpusFiles/corpusFileNames.
+	// Tenuti fuori da $state: un File avvolto nel proxy reattivo di Svelte perde gli slot
+	// interni e FormData.append() lo rifiuta ("parameter 2 is not of type 'Blob'").
+	let selectedFiles: File[] = [];
+	// Id della pipeline creata: valorizzato dopo la POST /api/pipelines. Se il
+	// caricamento del corpus fallisce, un nuovo click su "Crea" riusa questo id
+	// invece di creare una seconda pipeline duplicata.
+	let createdPipelineId: string | null = null;
+
+	function formatFileSize(bytes: number): string {
+		if (bytes < 1024) return `${bytes} B`;
+		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	}
 
 	function stepLabel(key: (typeof STEP_KEYS)[number]): string {
 		switch (key) {
@@ -64,50 +79,79 @@
 		if (!input.files) return;
 
 		for (const file of Array.from(input.files)) {
-			const entry: WizardCorpusFile = { name: file.name, progressPercent: 0 };
-			corpusFiles.push(entry);
+			selectedFiles.push(file);
+			corpusFiles.push({ name: file.name, sizeBytes: file.size });
 			draft.corpusFileNames.push(file.name);
-
-			// Simulazione client-side dell'upload: nessun backend reale dietro,
-			// serve solo a dare un feedback visivo coerente col mockup.
-			const interval = setInterval(() => {
-				entry.progressPercent = Math.min(100, entry.progressPercent + Math.round(Math.random() * 25 + 10));
-				if (entry.progressPercent >= 100) clearInterval(interval);
-			}, 350);
 		}
 
 		input.value = '';
 	}
 
-	async function createPipeline() {
-		creating = true;
-		error = '';
-		try {
-			const res = await apiFetch('/api/pipelines', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					name: draft.name,
-					description: draft.description,
-					criticality: draft.criticality,
-					modelTier: draft.modelTier,
-					teacherModel: draft.teacherModel,
-					budget: draft.budget
-				})
-			});
+	// Carica tutti i file selezionati in un'unica richiesta multipart. Nessun
+	// header Content-Type esplicito: deve impostarlo il browser per includere il
+	// boundary del multipart, cosa che non farebbe se lo forzassimo noi.
+	async function uploadCorpus(pipelineId: string) {
+		const formData = new FormData();
+		for (const file of selectedFiles) formData.append('files', file);
 
-			if (!res.ok) {
+		const res = await apiFetch(`/api/pipelines/${pipelineId}/corpus`, {
+			method: 'POST',
+			body: formData
+		});
+		if (!res.ok) throw new Error('corpus upload failed');
+	}
+
+	async function createPipeline() {
+		error = '';
+
+		if (!createdPipelineId) {
+			creating = true;
+			try {
+				const res = await apiFetch('/api/pipelines', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						name: draft.name,
+						description: draft.description,
+						criticality: draft.criticality,
+						modelTier: draft.modelTier,
+						teacherModel: draft.teacherModel,
+						teacherApiKey: draft.teacherApiKey,
+						budget: draft.budget
+					})
+				});
+
+				if (!res.ok) {
+					error = m.wizard_error_create_failed();
+					return;
+				}
+
+				const detail = await res.json();
+				createdPipelineId = detail.id;
+			} catch {
 				error = m.wizard_error_create_failed();
 				return;
+			} finally {
+				creating = false;
 			}
-
-			const detail = await res.json();
-			goto(`/pipeline/${detail.id}`);
-		} catch {
-			error = m.wizard_error_create_failed();
-		} finally {
-			creating = false;
 		}
+
+		const pipelineId = createdPipelineId;
+		if (!pipelineId) return; // non deve succedere: il blocco sopra lo valorizza o esce prima
+
+		if (selectedFiles.length > 0) {
+			uploadingCorpus = true;
+			try {
+				await uploadCorpus(pipelineId);
+			} catch {
+				error = m.wizard_error_corpus_upload_failed();
+				return;
+			} finally {
+				uploadingCorpus = false;
+			}
+		}
+
+		goto(`/pipeline/${pipelineId}`);
 	}
 </script>
 
@@ -191,16 +235,11 @@
 					{#each corpusFiles as file}
 						<div class="file-row">
 							<span>{file.name}</span>
-							<span class="file-status">
-								{#if file.progressPercent >= 100}
-									✓ {m.wizard_corpus_uploaded()}
-								{:else}
-									… {file.progressPercent}%
-								{/if}
-							</span>
+							<span class="file-status">{formatFileSize(file.sizeBytes)}</span>
 						</div>
 					{/each}
 				</div>
+				<p class="hint">{m.wizard_corpus_upload_hint()}</p>
 			{/if}
 		{:else if currentStep === 4}
 			<h2>{m.wizard_teacher_title()}</h2>
@@ -236,9 +275,15 @@
 
 		<div class="actions">
 			<button class="secondary-btn" type="button" onclick={goBack}>{m.wizard_back()}</button>
-			<button class="primary-btn" type="button" disabled={creating} onclick={goNext}>
+			<button class="primary-btn" type="button" disabled={creating || uploadingCorpus} onclick={goNext}>
 				{#if currentStep === 5}
-					{creating ? m.wizard_creating() : m.wizard_create()}
+					{#if creating}
+						{m.wizard_creating()}
+					{:else if uploadingCorpus}
+						{m.wizard_uploading_corpus()}
+					{:else}
+						{m.wizard_create()}
+					{/if}
 				{:else}
 					{m.wizard_continue()}
 				{/if}

@@ -358,8 +358,27 @@
 		}
 	}
 
-	function downloadCertificate() {
-		// TODO: collegare al vero download quando ci sarà un backend reale.
+	let certificateDownloadPending = $state(false);
+
+	async function downloadCertificate() {
+		certificateDownloadPending = true;
+		try {
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/deployment/certificate`);
+			if (!res.ok) return;
+
+			const disposition = res.headers.get('Content-Disposition') ?? '';
+			const filename = disposition.match(/filename="?([^"]+)"?/)?.[1] ?? 'certificate.txt';
+
+			const blob = await res.blob();
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = filename;
+			link.click();
+			URL.revokeObjectURL(url);
+		} finally {
+			certificateDownloadPending = false;
+		}
 	}
 
 	async function retryMember(member: ClassMember) {
@@ -698,7 +717,12 @@
 						<div class="actions actions-split">
 							<div>
 								{#if selectedPhase.phaseType === 'deployment'}
-									<button class="secondary-btn" type="button" onclick={downloadCertificate}>
+									<button
+										class="secondary-btn"
+										type="button"
+										disabled={certificateDownloadPending}
+										onclick={downloadCertificate}
+									>
 										{m.pipeline_download_certificate()}
 									</button>
 								{/if}

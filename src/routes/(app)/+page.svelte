@@ -60,6 +60,7 @@
 	});
 
 	let pipelineToDelete = $state<{ id: string; name: string } | null>(null);
+	let deletePipelineError = $state('');
 
 	let detailItem = $state<
 		| { kind: 'pipeline'; item: OwnedPipeline }
@@ -71,11 +72,21 @@
 		pipelineToDelete = { id, name };
 	}
 
-	function confirmRemovePipeline() {
+	async function confirmRemovePipeline() {
 		if (!pipelineToDelete) return;
-		// TODO: chiamata reale di cancellazione/archiviazione pipeline
-		ownedPipelines = ownedPipelines.filter((p) => p.id !== pipelineToDelete!.id);
+		const target = pipelineToDelete;
 		pipelineToDelete = null;
+		deletePipelineError = '';
+		try {
+			const res = await apiFetch(`/api/pipelines/${target.id}`, { method: 'DELETE' });
+			if (!res.ok) {
+				deletePipelineError = m.home_delete_pipeline_error();
+				return;
+			}
+			ownedPipelines = ownedPipelines.filter((p) => p.id !== target.id);
+		} catch {
+			deletePipelineError = m.home_delete_pipeline_error();
+		}
 	}
 </script>
 
@@ -94,6 +105,10 @@
 			<button class="new-pipeline-btn" type="button" onclick={() => goto('/pipeline/new')}>
 				+ {m.home_new_pipeline()}
 			</button>
+
+			{#if deletePipelineError}
+				<p class="status-text error">{deletePipelineError}</p>
+			{/if}
 
 			{#if ownedPipelines.length > 0}
 				<p class="section-label">{m.home_pipelines_section_label()}</p>

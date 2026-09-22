@@ -1225,6 +1225,32 @@ export const handlers = [
 		return HttpResponse.json(detail);
 	}),
 
+	http.get('/api/pipelines/:id/deployment/certificate', async ({ params }) => {
+		await delay(400);
+		const id = params.id as string;
+		const detail = PIPELINE_DETAILS.get(id);
+		const deployPhase = detail?.phases.find((p) => p.phaseType === 'deployment');
+		const certificate = deployPhase?.artifacts?.find((a) => a.type === 'certificate');
+
+		if (!detail || !deployPhase || !certificate) {
+			return HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+		}
+
+		const body = [
+			'CERTIFICATE OF DEPLOYMENT',
+			`Pipeline: ${detail.name}`,
+			`Certificate ID: ${certificate.value}`,
+			`Issued: ${new Date().toISOString()}`
+		].join('\n');
+
+		return new HttpResponse(body, {
+			headers: {
+				'Content-Type': 'text/plain',
+				'Content-Disposition': `attachment; filename="${certificate.value}.txt"`
+			}
+		});
+	}),
+
 	http.post('/api/pipelines/:id/phases/:index/rerun', async ({ params }) => {
 		await delay(500);
 		const id = params.id as string;

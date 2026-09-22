@@ -29,7 +29,7 @@ export const TEACHER_MODEL_DISPLAY_NAME: Record<TeacherModelOption, string> = {
 
 export type WizardCorpusFile = {
 	name: string;
-	progressPercent: number; // 0-100, simulato lato client
+	sizeBytes: number;
 };
 
 export type NewPipelineDraft = {

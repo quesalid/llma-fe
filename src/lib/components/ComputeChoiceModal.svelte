@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
 	import type { ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
-	import { computeDurationLabel, costLabel } from '$lib/domain/labels';
+	import { computeDurationLabel, computeUnavailableReasonLabel, costLabel } from '$lib/domain/labels';
 
 	let {
 		phaseLabel,
@@ -17,20 +17,36 @@
 		onCancel: () => void;
 	} = $props();
 
-	// Consigliato = l'opzione più veloce (a parità, il cloud).
-	let recommended: ComputeLocation = $derived(
-		estimate.localAvailable && estimate.localEstimatedMinutes < estimate.cloudEstimatedMinutes
-			? 'local'
-			: 'cloud'
+	// Un backend che non calcola la disponibilità del cloud (es. i mock) lo
+	// considera sempre disponibile.
+	let cloudAvailable = $derived(estimate.cloudAvailable ?? true);
+
+	// Motivo tradotto dell'indisponibilità; senza motivo dal backend si ricade
+	// sul vecchio messaggio "nessuna GPU".
+	let localUnavailableText = $derived(
+		estimate.localUnavailableReason
+			? computeUnavailableReasonLabel(estimate.localUnavailableReason)
+			: m.compute_option_local_no_gpu()
+	);
+	let cloudUnavailableText = $derived(
+		estimate.cloudUnavailableReason
+			? computeUnavailableReasonLabel(estimate.cloudUnavailableReason)
+			: m.compute_reason_backend_not_available()
 	);
 
-	// Se il locale non è disponibile si forza il cloud: nessuna scelta possibile.
-	// Altrimenti si parte pre-selezionati sull'opzione consigliata.
-	let selected = $state<ComputeLocation>(
-		estimate.localAvailable && estimate.localEstimatedMinutes < estimate.cloudEstimatedMinutes
-			? 'local'
-			: 'cloud'
-	);
+	// Consigliato = l'opzione più veloce tra quelle disponibili (a parità, il
+	// cloud); null se nessuna delle due può eseguire la fase.
+	function recommendedLocation(): ComputeLocation | null {
+		if (!estimate.localAvailable) return cloudAvailable ? 'cloud' : null;
+		if (!cloudAvailable) return 'local';
+		return estimate.localEstimatedMinutes < estimate.cloudEstimatedMinutes ? 'local' : 'cloud';
+	}
+
+	let recommended = $derived(recommendedLocation());
+
+	// Se una sola opzione è disponibile è già selezionata e l'altra non si può
+	// scegliere; altrimenti si parte pre-selezionati sull'opzione consigliata.
+	let selected = $state<ComputeLocation | null>(recommendedLocation());
 </script>
 
 <div class="overlay" role="presentation" onclick={onCancel}>
@@ -62,45 +78,54 @@
 					<p class="option-duration">{computeDurationLabel(estimate.localEstimatedMinutes)}</p>
 					<p class="option-cost">{m.compute_option_local_no_cost()}</p>
 				{:else}
-					<p class="option-subtitle unavailable">{m.compute_option_local_no_gpu()}</p>
+					<p class="option-subtitle unavailable">{localUnavailableText}</p>
 				{/if}
 			</button>
 
 			<button
 				class="option cloud"
 				class:selected={selected === 'cloud'}
+				class:disabled={!cloudAvailable}
 				type="button"
+				disabled={!cloudAvailable}
 				onclick={() => (selected = 'cloud')}
 			>
 				{#if recommended === 'cloud'}
 					<span class="badge">{m.compute_recommended_badge()}</span>
 				{/if}
 				<h3>☁ {m.compute_option_cloud_title()}</h3>
-				<p class="option-subtitle">{m.compute_option_cloud_subtitle({ gpuType })}</p>
-				<p class="option-duration cloud-duration">
-					{computeDurationLabel(estimate.cloudEstimatedMinutes)}
-				</p>
-				<p class="option-cost">
-					{m.compute_cost_estimate_prefix()}
-					<strong>{costLabel(estimate.cloudCostEstimate)}</strong>
-					{m.compute_cost_estimate_suffix()}
-				</p>
+				{#if cloudAvailable}
+					<p class="option-subtitle">{m.compute_option_cloud_subtitle({ gpuType })}</p>
+					<p class="option-duration cloud-duration">
+						{computeDurationLabel(estimate.cloudEstimatedMinutes)}
+					</p>
+					<p class="option-cost">
+						{m.compute_cost_estimate_prefix()}
+						<strong>{costLabel(estimate.cloudCostEstimate)}</strong>
+						{m.compute_cost_estimate_suffix()}
+					</p>
+				{:else}
+					<p class="option-subtitle unavailable">{cloudUnavailableText}</p>
+				{/if}
 			</button>
 		</div>
 
-		<div class="notice">
-			{#if !estimate.localAvailable}
-				⚠ {m.compute_forced_cloud_notice()}
-			{:else}
-				ℹ {m.compute_cost_notice()}
-			{/if}
-		</div>
+		{#if !estimate.localAvailable && !cloudAvailable}
+			<div class="notice">⚠ {m.compute_no_option_notice()}</div>
+		{:else if !estimate.localAvailable}
+			<div class="notice">⚠ {m.compute_forced_cloud_notice()}</div>
+		{:else if cloudAvailable}
+			<div class="notice">ℹ {m.compute_cost_notice()}</div>
+		{/if}
 
 		<div class="actions">
 			<button class="cancel-btn" type="button" onclick={onCancel}>{m.dialog_cancel()}</button>
-			<button class="confirm-btn" type="button" onclick={() => onConfirm(selected)}>
-				{selected === 'local' ? m.compute_confirm_local() : m.compute_confirm_cloud()}
-			</button>
+			{#if selected}
+				{@const location = selected}
+				<button class="confirm-btn" type="button" onclick={() => onConfirm(location)}>
+					{location === 'local' ? m.compute_confirm_local() : m.compute_confirm_cloud()}
+				</button>
+			{/if}
 		</div>
 	</div>
 </div>

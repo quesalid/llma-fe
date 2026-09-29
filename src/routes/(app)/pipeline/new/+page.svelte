@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { apiFetch } from '$lib/api/client';
+	import { apiErrorMessage, apiFetch } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { Criticality } from '$lib/domain/modelClass';
 	import {
@@ -8,10 +8,19 @@
 		TEACHER_MODEL_OPTIONS,
 		TEACHER_MODEL_DISPLAY_NAME,
 		emptyDraft,
+		type AgentModelTier,
 		type NewPipelineDraft,
+		type StudentModelCatalog,
 		type WizardCorpusFile
 	} from '$lib/domain/wizard';
-	import { criticalityLabel, agentModelTierLabel, agentModelTierDescription, costLabel } from '$lib/domain/labels';
+	import {
+		criticalityLabel,
+		agentModelTierLabel,
+		agentModelTierDescription,
+		computeUnavailableReasonLabel,
+		costLabel,
+		studentModelOptionLabel
+	} from '$lib/domain/labels';
 
 	const STEP_KEYS = ['domain', 'model', 'corpus', 'teacher', 'budget'] as const;
 	const CRITICALITIES: Criticality[] = ['low', 'medium', 'high'];
@@ -30,6 +39,54 @@
 	// caricamento del corpus fallisce, un nuovo click su "Crea" riusa questo id
 	// invece di creare una seconda pipeline duplicata.
 	let createdPipelineId: string | null = null;
+
+	// Catalogo dei modelli student per il passo 2. null finché non è
+	// caricato; se il caricamento fallisce si prosegue senza scelta esplicita
+	// e il backend usa il default del tier.
+	let catalog = $state<StudentModelCatalog | null>(null);
+	let catalogLoading = $state(true);
+	let catalogFailed = $state(false);
+
+	async function loadCatalog() {
+		catalogLoading = true;
+		catalogFailed = false;
+		try {
+			const res = await apiFetch('/api/student-models');
+			if (!res.ok) {
+				catalogFailed = true;
+				return;
+			}
+			const data: StudentModelCatalog = await res.json();
+			catalog = data;
+			// Preselezione del default di ogni tier, senza toccare le scelte già fatte.
+			for (const tier of AGENT_MODEL_TIERS) {
+				const current = draft.agentModelByTier[tier];
+				const stillAvailable = data.tiers[tier].options.some((o) => o.id === current);
+				if (!stillAvailable) {
+					const fallback = data.tiers[tier].default;
+					if (fallback) draft.agentModelByTier[tier] = fallback;
+					else delete draft.agentModelByTier[tier];
+				}
+			}
+		} catch {
+			catalogFailed = true;
+		} finally {
+			catalogLoading = false;
+		}
+	}
+
+	loadCatalog();
+
+	function selectedOption(tier: AgentModelTier) {
+		return catalog?.tiers[tier].options.find((o) => o.id === draft.agentModelByTier[tier]) ?? null;
+	}
+
+	// Il tier scelto ha un modello? Se il catalogo non è stato caricato si
+	// lascia decidere al backend (default del tier).
+	function selectedTierHasModel(): boolean {
+		if (!catalog) return catalogFailed;
+		return Boolean(draft.agentModelByTier[draft.modelTier]);
+	}
 
 	function formatFileSize(bytes: number): string {
 		if (bytes < 1024) return `${bytes} B`;
@@ -54,14 +111,21 @@
 
 	function canContinue(): boolean {
 		if (currentStep === 1) return draft.name.trim().length > 0;
+		if (currentStep === 2) return selectedTierHasModel();
 		if (currentStep === 4) return draft.teacherApiKey.trim().length > 0;
 		return true;
+	}
+
+	function stepError(): string {
+		if (currentStep === 1) return m.wizard_error_name_required();
+		if (currentStep === 2) return m.wizard_error_model_required();
+		return m.wizard_error_api_key_required();
 	}
 
 	function goNext() {
 		error = '';
 		if (!canContinue()) {
-			error = currentStep === 1 ? m.wizard_error_name_required() : m.wizard_error_api_key_required();
+			error = stepError();
 			return;
 		}
 		if (currentStep < 5) currentStep += 1;
@@ -115,6 +179,8 @@
 						description: draft.description,
 						criticality: draft.criticality,
 						modelTier: draft.modelTier,
+						// Assente se il catalogo non è stato caricato: default del tier.
+						agentModel: catalog ? draft.agentModelByTier[draft.modelTier] : undefined,
 						teacherModel: draft.teacherModel,
 						teacherApiKey: draft.teacherApiKey,
 						budget: draft.budget
@@ -122,7 +188,8 @@
 				});
 
 				if (!res.ok) {
-					error = m.wizard_error_create_failed();
+					// Es. 422: il modello scelto non è più nel catalogo.
+					error = await apiErrorMessage(res, m.wizard_error_create_failed());
 					return;
 				}
 
@@ -208,17 +275,60 @@
 			<h2>{m.wizard_model_title()}</h2>
 			<p class="subtitle">{m.wizard_model_subtitle()}</p>
 
+			{#if catalogLoading}
+				<p class="hint catalog-status">{m.wizard_model_loading()}</p>
+			{:else if catalogFailed}
+				<p class="hint catalog-status">{m.wizard_model_load_failed()}</p>
+			{:else if catalog?.syncing && AGENT_MODEL_TIERS.every((t) => catalog?.tiers[t].options.length === 0)}
+				<p class="hint catalog-status">
+					{m.wizard_model_catalog_syncing()}
+					<button class="link-btn" type="button" onclick={loadCatalog}>{m.wizard_model_reload()}</button>
+				</p>
+			{/if}
+
 			<div class="tier-cards">
 				{#each AGENT_MODEL_TIERS as tier}
-					<button
-						class="tier-card"
-						class:selected={draft.modelTier === tier}
-						type="button"
-						onclick={() => (draft.modelTier = tier)}
-					>
-						<h3>{agentModelTierLabel(tier)}</h3>
-						<p>{agentModelTierDescription(tier)}</p>
-					</button>
+					{@const tierCatalog = catalog?.tiers[tier]}
+					{@const option = selectedOption(tier)}
+					<div class="tier-card" class:selected={draft.modelTier === tier}>
+						<button class="tier-choose" type="button" onclick={() => (draft.modelTier = tier)}>
+							<h3>{agentModelTierLabel(tier)}</h3>
+							<p>{agentModelTierDescription(tier)}</p>
+						</button>
+
+						{#if tierCatalog && tierCatalog.options.length > 0}
+							<label class="model-label" for="student-model-{tier}">{m.wizard_model_student_label()}</label>
+							<select
+								id="student-model-{tier}"
+								bind:value={draft.agentModelByTier[tier]}
+								onchange={() => (draft.modelTier = tier)}
+								onfocus={() => (draft.modelTier = tier)}
+							>
+								{#each tierCatalog.options as candidate (candidate.id)}
+									<option value={candidate.id}>
+										{studentModelOptionLabel(candidate, candidate.id === tierCatalog.default)}
+									</option>
+								{/each}
+							</select>
+							{#if option}
+								<div class="model-facts">
+									{#if option.license}
+										<span class="fact">{m.wizard_model_license({ license: option.license })}</span>
+									{/if}
+									{#if option.localAvailable}
+										<span class="fact local">✓ {m.wizard_model_runs_locally()}</span>
+									{:else}
+										<span class="fact cloud">
+											☁ {m.wizard_model_cloud_only()}{#if option.localUnavailableReason}:
+												{computeUnavailableReasonLabel(option.localUnavailableReason)}{/if}
+										</span>
+									{/if}
+								</div>
+							{/if}
+						{:else if tierCatalog}
+							<p class="tier-empty">{m.wizard_model_tier_empty()}</p>
+						{/if}
+					</div>
 				{/each}
 			</div>
 		{:else if currentStep === 3}
@@ -433,6 +543,67 @@
 		border: 1px solid #d9d3c4;
 		border-radius: 12px;
 		padding: 16px 18px;
+	}
+
+	.tier-choose {
+		display: block;
+		width: 100%;
+		padding: 0;
+		text-align: left;
+		background: none;
+		border: none;
+		cursor: pointer;
+		font: inherit;
+	}
+
+	.model-label {
+		display: block;
+		margin: 14px 0 6px;
+		font-size: 13px;
+		font-weight: 600;
+		color: #1f2328;
+	}
+
+	.tier-card select {
+		margin-bottom: 8px;
+		padding: 8px 10px;
+		font-size: 14px;
+	}
+
+	.model-facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 14px;
+		font-size: 12px;
+		color: #6b7280;
+	}
+
+	.fact.local {
+		color: #1a7a4c;
+	}
+
+	.fact.cloud {
+		color: #9a5b00;
+	}
+
+	.tier-empty {
+		margin: 12px 0 0;
+		font-size: 13px;
+		color: #b91c1c;
+	}
+
+	.catalog-status {
+		margin: -8px 0 16px;
+	}
+
+	.link-btn {
+		padding: 0;
+		margin-left: 6px;
+		font: inherit;
+		color: #1e5c9c;
+		background: none;
+		border: none;
+		text-decoration: underline;
 		cursor: pointer;
 	}
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { apiFetch } from '$lib/api/client';
+	import { apiErrorMessage, apiFetch } from '$lib/api/client';
 	import { backend } from '$lib/stores/backend.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { PipelineDetail, PipelinePhaseDetail, ComputeEstimate, ComputeLocation } from '$lib/domain/pipeline';
@@ -40,6 +40,10 @@
 	let pipeline = $state<PipelineDetail | null>(null);
 	let loading = $state(true);
 	let error = $state('');
+	// Errore di un'azione (avvio, rerun, export, ...): a differenza di `error`,
+	// che è per il caricamento e sostituisce l'intera pagina, resta sopra la
+	// pipeline in un banner chiudibile.
+	let actionError = $state('');
 	let selectedIndex = $state(0);
 
 	let rerunTarget = $state<PipelinePhaseDetail | null>(null);
@@ -133,11 +137,16 @@
 			const res = await apiFetch(`/api/pipelines/${pipelineId}/phases/${index}/rerun`, {
 				method: 'POST'
 			});
+			if (!res.ok) {
+				actionError = await apiErrorMessage(res, 'Impossibile rieseguire la fase.');
+				return;
+			}
 			const data: PipelineDetail = await res.json();
+			actionError = '';
 			pipeline = data;
 			selectedIndex = index;
 		} catch {
-			error = 'Impossibile rieseguire la fase.';
+			actionError = 'Impossibile rieseguire la fase.';
 		}
 	}
 
@@ -147,11 +156,16 @@
 			const res = await apiFetch(`/api/pipelines/${pipelineId}/phases/${fromIndex}/advance`, {
 				method: 'POST'
 			});
+			if (!res.ok) {
+				actionError = await apiErrorMessage(res, 'Impossibile procedere alla fase successiva.');
+				return;
+			}
 			const data: PipelineDetail = await res.json();
+			actionError = '';
 			pipeline = data;
 			selectedIndex = data.currentPhaseIndex;
 		} catch {
-			error = 'Impossibile procedere alla fase successiva.';
+			actionError = 'Impossibile procedere alla fase successiva.';
 		}
 	}
 
@@ -163,11 +177,18 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ location })
 			});
+			if (!res.ok) {
+				// Es. 422: la fase non può girare nella location scelta (modello
+				// troppo grande per la GPU, nessun worker locale, ...).
+				actionError = await apiErrorMessage(res, 'Impossibile avviare la fase.');
+				return;
+			}
 			const data: PipelineDetail = await res.json();
+			actionError = '';
 			pipeline = data;
 			selectedIndex = index;
 		} catch {
-			error = 'Impossibile avviare la fase.';
+			actionError = 'Impossibile avviare la fase.';
 		}
 	}
 
@@ -180,10 +201,14 @@
 			const res = await apiFetch(
 				`/api/pipelines/${pipelineId}/phases/${startPhase.index}/compute-estimate`
 			);
+			if (!res.ok) {
+				actionError = await apiErrorMessage(res, 'Impossibile calcolare la stima di esecuzione.');
+				return;
+			}
 			computeEstimate = await res.json();
 			computeChoicePending = { kind, actionIndex, startPhase };
 		} catch {
-			error = 'Impossibile calcolare la stima di esecuzione.';
+			actionError = 'Impossibile calcolare la stima di esecuzione.';
 		}
 	}
 
@@ -388,11 +413,12 @@
 	async function exportDeployment(format: DeploymentFormat) {
 		deploymentActionPending = true;
 		try {
-			await apiFetch(`/api/pipelines/${pipelineId}/deployment/export`, {
+			const res = await apiFetch(`/api/pipelines/${pipelineId}/deployment/export`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ format })
 			});
+			actionError = res.ok ? '' : await apiErrorMessage(res, "Impossibile avviare l'export.");
 			await refreshDetail();
 		} finally {
 			deploymentActionPending = false;
@@ -431,7 +457,7 @@
 			const data = await res.json();
 			if (res.ok) modelClass = data.modelClass;
 		} catch {
-			error = 'Impossibile riprovare la variante.';
+			actionError = 'Impossibile riprovare la variante.';
 		}
 	}
 
@@ -454,7 +480,7 @@
 				if (modelClass?.mergeStatus === 'completed') await refreshDetail();
 			}
 		} catch {
-			error = 'Impossibile eliminare la variante.';
+			actionError = 'Impossibile eliminare la variante.';
 		}
 	}
 
@@ -509,6 +535,18 @@
 		<p class="status-text error">{error}</p>
 	{:else if pipeline}
 		<h1 class="pipeline-name">{pipeline.name}</h1>
+
+		{#if actionError}
+			<div class="action-error" role="alert">
+				<span>⚠ {actionError}</span>
+				<button
+					type="button"
+					class="action-error-close"
+					aria-label="Chiudi"
+					onclick={() => (actionError = '')}>✕</button
+				>
+			</div>
+		{/if}
 
 		<div class="layout">
 			<nav class="sidebar" aria-label="Fasi della pipeline">
@@ -854,6 +892,30 @@
 	.status-text {
 		font-size: 14px;
 		color: #6b7280;
+	}
+
+	.action-error {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 16px;
+		padding: 12px 16px;
+		font-size: 14px;
+		color: #b91c1c;
+		background: #fef2f2;
+		border: 1px solid #fecaca;
+		border-radius: 10px;
+	}
+
+	.action-error-close {
+		flex-shrink: 0;
+		padding: 0 4px;
+		font-size: 14px;
+		color: #b91c1c;
+		background: none;
+		border: none;
+		cursor: pointer;
 	}
 
 	.status-text.error {

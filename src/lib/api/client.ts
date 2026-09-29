@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { auth } from '$lib/stores/auth.svelte';
+import { computeUnavailableReasonLabel } from '$lib/domain/labels';
 
 // Wrapper attorno a fetch che allega l'header Authorization e reagisce a un
 // 401: prova prima a rinnovare il token (può capitare che sia scaduto proprio
@@ -28,4 +29,23 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
 	}
 
 	return res;
+}
+
+// Messaggio da mostrare all'utente per una risposta non ok. Il backend manda
+// `detail` come oggetto {code, message} quando l'errore è spiegabile
+// all'utente (es. 422 "la fase non può girare in locale"): si traduce il
+// codice, e solo per un codice non noto si mostra message (in italiano).
+// Altrimenti detail è una stringa tecnica in inglese ("Invalid transition"):
+// in quel caso meglio il messaggio generico del chiamante.
+export async function apiErrorMessage(res: Response, fallback: string): Promise<string> {
+	try {
+		const body = await res.json();
+		const detail = body?.detail;
+		if (typeof detail?.code === 'string' && typeof detail?.message === 'string') {
+			return computeUnavailableReasonLabel(detail);
+		}
+	} catch {
+		// corpo non JSON: si usa il fallback
+	}
+	return fallback;
 }

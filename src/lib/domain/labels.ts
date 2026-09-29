@@ -8,11 +8,12 @@ import type {
 	MetricType,
 	ArtifactType,
 	DeploymentFormat,
-	PhaseParamDef
+	PhaseParamDef,
+	ComputeUnavailableReason
 } from './pipeline';
 import type { JobStatus, PluginType } from './job';
 import type { Criticality } from './modelClass';
-import type { AgentModelTier } from './wizard';
+import type { AgentModelTier, StudentModelOption } from './wizard';
 import { daysSince } from '$lib/utils/time';
 
 export function pipelineStatusLabel(status: PipelineStatus): string {
@@ -139,6 +140,32 @@ export function computeDurationLabel(minutes: number): string {
 	return m.compute_duration_hours_minutes({ hours, minutes: rest });
 }
 
+// Motivo per cui la fase non può girare in una location (JobErrorCode del
+// backend). Un codice non ancora tradotto qui ripiega sul messaggio del
+// backend, che è solo in italiano ma almeno spiega il problema.
+export function computeUnavailableReasonLabel(reason: ComputeUnavailableReason): string {
+	switch (reason.code) {
+		case 'no_local_worker':
+			return m.compute_reason_no_local_worker();
+		case 'no_gpu':
+			return m.compute_reason_no_gpu();
+		case 'model_not_supported_locally':
+			return m.compute_reason_model_not_supported_locally();
+		case 'insufficient_vram':
+			return m.compute_reason_insufficient_vram();
+		case 'no_local_runner':
+			return m.compute_reason_no_local_runner();
+		case 'backend_not_available':
+			return m.compute_reason_backend_not_available();
+		case 'unknown_student_model':
+			return m.compute_reason_unknown_student_model();
+		case 'student_model_not_available':
+			return m.compute_reason_student_model_not_available();
+		default:
+			return reason.message;
+	}
+}
+
 // Formattazione valuta corretta per lingua (virgola/punto, posizione del simbolo)
 // tramite Intl, invece di una stringa fissa — usata sia per la stima che per il
 // costo cloud effettivamente sostenuto.
@@ -179,6 +206,14 @@ export function agentModelTierLabel(tier: AgentModelTier): string {
 		case 'max_quality':
 			return m.wizard_tier_max_quality();
 	}
+}
+
+// "Qwen/Qwen3-8B · 8,2B (predefinito)" — voce della select del modello
+// student nel wizard. Il nome del repo HF non si traduce.
+export function studentModelOptionLabel(option: StudentModelOption, isDefault: boolean): string {
+	const params = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(option.paramsBillion);
+	const label = `${option.id} · ${params}B`;
+	return isDefault ? `${label} ${m.wizard_model_default_suffix()}` : label;
 }
 
 export function agentModelTierDescription(tier: AgentModelTier): string {

@@ -38,9 +38,61 @@ const GLOBAL_PHASE_DEFAULTS: Record<
 import { PHASE_TO_PLUGIN } from '$lib/domain/job';
 import type { Criticality, ClassMember, ModelClass } from '$lib/domain/modelClass';
 import { recommendedClassSize, CLASS_MEMBER_PHASE_RANGE } from '$lib/domain/modelClass';
-import { AGENT_MODEL_BY_TIER, TEACHER_MODEL_DISPLAY_NAME } from '$lib/domain/wizard';
+import { TEACHER_MODEL_DISPLAY_NAME } from '$lib/domain/wizard';
 import type { ReviewTask, ReviewQueueDetail } from '$lib/domain/review';
-import type { AgentModelTier, TeacherModelOption } from '$lib/domain/wizard';
+import type {
+	AgentModelTier,
+	StudentModelCatalog,
+	StudentModelOption,
+	TeacherModelOption
+} from '$lib/domain/wizard';
+
+// Catalogo dei modelli student (GET /api/student-models): nel backend vero
+// viene da Hugging Face, qui è un campione fisso. Il primo di ogni tier è il
+// default.
+function mockStudentModel(id: string, paramsBillion: number, license: string): StudentModelOption {
+	return {
+		id,
+		paramsBillion,
+		license,
+		gated: false,
+		downloads: 0,
+		localAvailable: paramsBillion < 60,
+		localStrategy: paramsBillion < 10 ? 'lora_16bit' : paramsBillion < 60 ? 'qlora_4bit' : null,
+		localUnavailableReason:
+			paramsBillion < 60
+				? null
+				: { code: 'insufficient_vram', message: 'La GPU locale non ha memoria sufficiente.' }
+	};
+}
+
+const MOCK_STUDENT_MODELS: StudentModelCatalog = {
+	tiers: {
+		fast: {
+			default: 'Qwen/Qwen3-8B',
+			options: [
+				mockStudentModel('Qwen/Qwen3-8B', 8.2, 'apache-2.0'),
+				mockStudentModel('microsoft/Phi-3.5-mini-instruct', 3.8, 'mit'),
+				mockStudentModel('mistralai/Mistral-7B-Instruct-v0.2', 7.2, 'apache-2.0')
+			]
+		},
+		balanced: {
+			default: 'Qwen/Qwen3-32B',
+			options: [
+				mockStudentModel('Qwen/Qwen3-32B', 32.8, 'apache-2.0'),
+				mockStudentModel('microsoft/phi-4', 14.7, 'mit'),
+				mockStudentModel('Qwen/Qwen2.5-72B-Instruct', 72.7, 'other')
+			]
+		},
+		max_quality: {
+			default: 'Qwen/Qwen3-235B-A22B',
+			options: [mockStudentModel('Qwen/Qwen3-235B-A22B', 235.1, 'apache-2.0')]
+		}
+	},
+	lastSyncedAt: new Date().toISOString(),
+	syncing: false,
+	syncError: null
+};
 
 // Helper solo per popolare il mock con date relative a "adesso" invece di valori assoluti fissi.
 function daysAgoIso(days: number): string {
@@ -969,6 +1021,13 @@ export const handlers = [
 		return HttpResponse.json({ reviewers: list });
 	}),
 
+	// --- Catalogo dei modelli student (passo 2 del wizard) ---
+
+	http.get('/api/student-models', async () => {
+		await delay(300);
+		return HttpResponse.json(MOCK_STUDENT_MODELS);
+	}),
+
 	// --- Dettaglio pipeline: fasi, progresso, riesecuzione, avanzamento ---
 
 	http.post('/api/pipelines', async ({ request }) => {
@@ -985,6 +1044,7 @@ export const handlers = [
 			description: string;
 			criticality: Criticality;
 			modelTier: AgentModelTier;
+			agentModel?: string;
 			teacherModel: TeacherModelOption;
 			teacherApiKey: string;
 			budget: number;
@@ -992,6 +1052,21 @@ export const handlers = [
 
 		if (!body.name?.trim()) {
 			return HttpResponse.json({ error: 'NAME_REQUIRED' }, { status: 400 });
+		}
+
+		// Come il backend: il modello scelto deve essere nel tier, altrimenti 422.
+		const tierCatalog = MOCK_STUDENT_MODELS.tiers[body.modelTier];
+		const agentModel = body.agentModel ?? tierCatalog.default;
+		if (!agentModel || !tierCatalog.options.some((o) => o.id === agentModel)) {
+			return HttpResponse.json(
+				{
+					detail: {
+						code: 'student_model_not_available',
+						message: `Il modello ${agentModel} non è disponibile per il livello scelto.`
+					}
+				},
+				{ status: 422 }
+			);
 		}
 
 		// Slug leggibile dal nome, con un suffisso per evitare collisioni nel mock.
@@ -1019,7 +1094,7 @@ export const handlers = [
 			currentPhaseIndex: 0,
 			phases,
 			criticality: body.criticality,
-			agentModel: AGENT_MODEL_BY_TIER[body.modelTier],
+			agentModel,
 			teacherModel: TEACHER_MODEL_DISPLAY_NAME[body.teacherModel],
 			budget: body.budget
 		};

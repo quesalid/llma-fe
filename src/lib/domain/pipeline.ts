@@ -140,8 +140,9 @@ export type PipelineDetail = {
 	// Criticità del dominio applicativo: determina il numero di varianti consigliato
 	// in fase di Popolazione (vedi recommendedClassSize() in domain/modelClass.ts).
 	criticality: Criticality;
-	// Modello agente interno, derivato dal livello scelto nel wizard (Veloce/
-	// Bilanciato/Massima qualità) — vedi AGENT_MODEL_BY_TIER in domain/wizard.ts.
+	// Repo HF del modello student scelto nel wizard (es. "Qwen/Qwen3-8B"), tra
+	// quelli del livello Veloce/Bilanciato/Massima qualità — vedi StudentModelCatalog
+	// in domain/wizard.ts.
 	agentModel: string;
 	// Nome del modello teacher scelto nel wizard (le credenziali API non sono
 	// esposte qui: restano solo lato mock/server).
@@ -161,9 +162,25 @@ export const NEED_GPU_PHASE_TYPES: PipelinePhaseType[] = ['distillation','fine_t
 
 export type ComputeLocation = 'local' | 'cloud';
 
+// Perché una location non può eseguire la fase (detail dei 422 di .../start,
+// e ...UnavailableReason di compute-estimate). `code` si traduce con
+// computeUnavailableReasonLabel() in domain/labels.ts; `message` è la
+// spiegazione del backend, solo in italiano: si usa per i codici non noti.
+export type ComputeUnavailableReason = {
+	code: string;
+	message: string;
+};
+
 export type ComputeEstimate = {
-	localAvailable: boolean; // false se il backend non ha una GPU: si forza il cloud
+	localAvailable: boolean; // false: modello troppo grande per la GPU, nessuna GPU, worker spento, ...
+	localUnavailableReason?: ComputeUnavailableReason | null;
+	// Strategia e VRAM stimata se la fase può girare in locale (es. "qlora_4bit", 46.3).
+	localStrategy?: string | null;
+	localEstimatedVramGb?: number | null;
 	localEstimatedMinutes: number;
+	// Assente con un backend che non lo calcola (es. i mock): cloud disponibile.
+	cloudAvailable?: boolean;
+	cloudUnavailableReason?: ComputeUnavailableReason | null;
 	cloudEstimatedMinutes: number;
 	cloudCostEstimate: number; // in EUR — formattare con costLabel() in domain/labels.ts
 };
@@ -247,8 +264,8 @@ export type PhaseParamDef = {
 // confermare). Il documento numera le fasi con RAG=1 e Fine-tuning=2, invertito
 // rispetto al nostro PHASE_ORDER (fine_tuning=1, rag=2) — i parametri sono
 // assegnati per TIPO di fase (contenuto della tabella), non per il numero scritto
-// nel documento. "Modello student" (fase 0) non è qui: è già deciso dal livello
-// Veloce/Bilanciato/Massima qualità scelto nel wizard (AGENT_MODEL_BY_TIER).
+// nel documento. "Modello student" (fase 0) non è qui: è già deciso dal
+// modello scelto nel wizard (livello Veloce/Bilanciato/Massima qualità).
 export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 	distillation: [
 		{ key: 'num_synthetic_prompts', type: 'number', default: 3000, min: 1000, max: 10000 },

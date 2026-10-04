@@ -281,6 +281,8 @@
 	"wizard_error_model_required": "请选择至少有一个可用模型的级别。",
 	"compute_reason_student_model_not_available": "所选模型已不可用:请返回第 2 步并选择其他模型。",
 	"metric_faithfulness_rag": "RAG 忠实度",
+	"metric_eval_loss": "评估损失",
+	"metric_perplexity_improvement": "相对基础模型的困惑度改进",
 	"deployment_format_cloud_endpoint": "云端点",
 	"deployment_format_docker_container": "Docker 容器",
 	"deployment_format_weights_only": "仅权重",

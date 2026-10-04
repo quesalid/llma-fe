@@ -82,7 +82,11 @@ export type MetricType =
 	| 'test_scenario_coverage'
 	| 'variants_used'
 	| 'variants_discarded'
-	| 'faithfulness_rag';
+	| 'faithfulness_rag'
+	// Provvisorie, dal fine-tuning reale: in attesa della valutazione con
+	// giudice che servirà per win rate, calibrazione e astensione corretta.
+	| 'eval_loss'
+	| 'perplexity_improvement';
 
 export type PhaseMetric = {
 	type: MetricType;

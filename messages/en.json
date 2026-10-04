@@ -281,6 +281,8 @@
 	"wizard_error_model_required": "Choose a tier with at least one available model.",
 	"compute_reason_student_model_not_available": "The chosen model is no longer available: go back to step 2 and choose another one.",
 	"metric_faithfulness_rag": "RAG faithfulness",
+	"metric_eval_loss": "Evaluation loss",
+	"metric_perplexity_improvement": "Perplexity improvement vs base model",
 	"deployment_format_cloud_endpoint": "Cloud endpoint",
 	"deployment_format_docker_container": "Docker container",
 	"deployment_format_weights_only": "Weights only",

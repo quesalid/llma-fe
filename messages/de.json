@@ -281,6 +281,8 @@
 	"wizard_error_model_required": "Wählen Sie eine Stufe mit mindestens einem verfügbaren Modell.",
 	"compute_reason_student_model_not_available": "Das gewählte Modell ist nicht mehr verfügbar: Gehen Sie zurück zu Schritt 2 und wählen Sie ein anderes.",
 	"metric_faithfulness_rag": "RAG-Faithfulness",
+	"metric_eval_loss": "Evaluationsverlust",
+	"metric_perplexity_improvement": "Perplexity-Verbesserung ggü. Basismodell",
 	"deployment_format_cloud_endpoint": "Cloud-Endpunkt",
 	"deployment_format_docker_container": "Docker-Container",
 	"deployment_format_weights_only": "Nur Gewichte",

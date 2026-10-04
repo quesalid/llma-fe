@@ -287,6 +287,10 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_variants_discarded();
 		case 'faithfulness_rag':
 			return m.metric_faithfulness_rag();
+		case 'eval_loss':
+			return m.metric_eval_loss();
+		case 'perplexity_improvement':
+			return m.metric_perplexity_improvement();
 	}
 }
 

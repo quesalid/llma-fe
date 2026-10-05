@@ -291,6 +291,10 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_eval_loss();
 		case 'perplexity_improvement':
 			return m.metric_perplexity_improvement();
+		case 'answer_accuracy':
+			return m.metric_answer_accuracy();
+		case 'win_rate_vs_base_model':
+			return m.metric_win_rate_vs_base_model();
 	}
 }
 

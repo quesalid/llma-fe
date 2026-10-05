@@ -86,7 +86,10 @@ export type MetricType =
 	// Provvisorie, dal fine-tuning reale: in attesa della valutazione con
 	// giudice che servirà per win rate, calibrazione e astensione corretta.
 	| 'eval_loss'
-	| 'perplexity_improvement';
+	| 'perplexity_improvement'
+	// Dalla fase di valutazione reale (risposte confrontate con quelle attese).
+	| 'answer_accuracy'
+	| 'win_rate_vs_base_model';
 
 export type PhaseMetric = {
 	type: MetricType;

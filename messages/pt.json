@@ -285,6 +285,8 @@
 	"metric_perplexity_improvement": "Melhoria de perplexidade na fase",
 	"metric_answer_accuracy": "Precisão das respostas (vs modelo base)",
 	"metric_win_rate_vs_base_model": "Taxa de vitória vs modelo base",
+	"metric_synthetic_pairs": "Pares gerados pelo teacher",
+	"metric_teacher_cost": "Custo do teacher (estimativa)",
 	"deployment_format_cloud_endpoint": "Endpoint na nuvem",
 	"deployment_format_docker_container": "Contêiner Docker",
 	"deployment_format_weights_only": "Somente pesos",

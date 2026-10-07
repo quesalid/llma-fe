@@ -285,6 +285,8 @@
 	"metric_perplexity_improvement": "本阶段困惑度改进",
 	"metric_answer_accuracy": "回答准确率(对比基础模型)",
 	"metric_win_rate_vs_base_model": "相对基础模型的胜率",
+	"metric_synthetic_pairs": "teacher 生成的问答对",
+	"metric_teacher_cost": "teacher 成本(估算)",
 	"deployment_format_cloud_endpoint": "云端点",
 	"deployment_format_docker_container": "Docker 容器",
 	"deployment_format_weights_only": "仅权重",

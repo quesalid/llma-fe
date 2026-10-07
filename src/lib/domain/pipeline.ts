@@ -89,7 +89,10 @@ export type MetricType =
 	| 'perplexity_improvement'
 	// Dalla fase di valutazione reale (risposte confrontate con quelle attese).
 	| 'answer_accuracy'
-	| 'win_rate_vs_base_model';
+	| 'win_rate_vs_base_model'
+	// Dalla distillazione reale: coppie generate dal teacher e sua spesa stimata.
+	| 'synthetic_pairs'
+	| 'teacher_cost';
 
 export type PhaseMetric = {
 	type: MetricType;

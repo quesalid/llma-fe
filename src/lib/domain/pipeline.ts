@@ -13,7 +13,8 @@ export type PopulationCostSummary = {
 
 // Fase Deployment: non ha soglie/gate, produce artefatti finali da rendere
 // disponibili (modello ottimizzato, pacchetto distribuibile, certificato).
-export type ArtifactType = 'quantized_model' | 'package' | 'certificate';
+// merged_model: il modello finale del deployment reale (adapter fuso, 16 bit, non quantizzato).
+export type ArtifactType = 'quantized_model' | 'merged_model' | 'package' | 'certificate';
 
 export type PhaseArtifact = {
 	type: ArtifactType;

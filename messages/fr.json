@@ -290,6 +290,8 @@
 	"deployment_format_cloud_endpoint": "Endpoint cloud",
 	"deployment_format_docker_container": "Conteneur Docker",
 	"deployment_format_weights_only": "Poids uniquement",
+	"deployment_format_unavailable": "pas encore disponible",
+	"artifact_merged_model": "Modèle final (16 bits)",
 	"pipeline_completed_title": "Pipeline terminé",
 	"pipeline_completed_subtitle": "{name} — les huit phases réussies",
 	"pipeline_win_rate_final_label": "Win rate final",

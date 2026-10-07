@@ -16,7 +16,11 @@
 		onExport: (format: DeploymentFormat) => void;
 	} = $props();
 
-	let selectedFormat = $state<DeploymentFormat>('cloud_endpoint');
+	let selectedFormat = $state<DeploymentFormat>('docker_container');
+
+	// L'endpoint cloud richiede un backend cloud che non esiste ancora: il
+	// backend lo rifiuterebbe (422), quindi non si può scegliere.
+	const UNAVAILABLE_FORMATS: DeploymentFormat[] = ['cloud_endpoint'];
 
 	// Le prime 8 fasi (tutte tranne il Deployment stesso) sono per forza risolte
 	// se siamo arrivati fin qui — le mostriamo come completate.
@@ -75,13 +79,16 @@
 <p class="export-label">{m.pipeline_export_model_label()}</p>
 <div class="format-row">
 	{#each formats as format}
+		{@const unavailable = UNAVAILABLE_FORMATS.includes(format)}
 		<button
 			class="format-option"
 			class:selected={selectedFormat === format}
 			type="button"
+			disabled={unavailable}
 			onclick={() => (selectedFormat = format)}
 		>
 			{formatLabel(format)}
+			{#if unavailable}<span class="unavailable">({m.deployment_format_unavailable()})</span>{/if}
 		</button>
 	{/each}
 </div>
@@ -203,6 +210,19 @@
 		border-width: 2px;
 		background: #eaf1fb;
 		color: #1e5c9c;
+	}
+
+	.format-option:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.format-option .unavailable {
+		display: block;
+		margin-top: 2px;
+		font-size: 12px;
+		font-weight: 400;
+		color: #6b7280;
 	}
 
 	.actions {

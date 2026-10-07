@@ -190,6 +190,8 @@ export function artifactTypeLabel(type: ArtifactType): string {
 	switch (type) {
 		case 'quantized_model':
 			return m.artifact_quantized_model();
+		case 'merged_model':
+			return m.artifact_merged_model();
 		case 'package':
 			return m.artifact_package();
 		case 'certificate':

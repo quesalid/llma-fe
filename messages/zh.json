@@ -290,6 +290,8 @@
 	"deployment_format_cloud_endpoint": "云端点",
 	"deployment_format_docker_container": "Docker 容器",
 	"deployment_format_weights_only": "仅权重",
+	"deployment_format_unavailable": "暂不可用",
+	"artifact_merged_model": "最终模型(16 位)",
 	"pipeline_completed_title": "流水线已完成",
 	"pipeline_completed_subtitle": "{name} — 全部八个阶段已通过",
 	"pipeline_win_rate_final_label": "最终胜率",

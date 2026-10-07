@@ -32,18 +32,30 @@ export type StudentModelCatalog = {
 };
 
 // Nomi di modelli/brand: non tradotti, restano uguali in tutte le lingue.
-export type TeacherModelOption = 'gpt-4o' | 'claude-opus' | 'gemini-1-5-pro';
+export type TeacherModelOption =
+	| 'gpt-4o'
+	| 'claude-opus'
+	| 'gemini-1-5-pro'
+	| 'deepseek-v3'
+	| 'mistral-large'
+	| 'kimi-k2';
 
 export const TEACHER_MODEL_OPTIONS: TeacherModelOption[] = [
 	'gpt-4o',
 	'claude-opus',
-	'gemini-1-5-pro'
+	'gemini-1-5-pro',
+	'deepseek-v3',
+	'mistral-large',
+	'kimi-k2'
 ];
 
 export const TEACHER_MODEL_DISPLAY_NAME: Record<TeacherModelOption, string> = {
 	'gpt-4o': 'GPT-4o',
 	'claude-opus': 'Claude Opus',
-	'gemini-1-5-pro': 'Gemini 1.5 Pro'
+	'gemini-1-5-pro': 'Gemini 1.5 Pro',
+	'deepseek-v3': 'DeepSeek V3',
+	'mistral-large': 'Mistral Large',
+	'kimi-k2': 'Kimi K2'
 };
 
 export type WizardCorpusFile = {

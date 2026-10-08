@@ -228,10 +228,13 @@ export function pipelineSummaryMetrics(phases: PipelinePhaseDetail[]): PipelineS
 		return phase?.metrics?.find((mt) => mt.type === metricType)?.value ?? null;
 	}
 
+	// Con i runner reali win rate e faithfulness li misura la fase Valutazione
+	// (teacher come giudice); nella simulazione stanno in Fine-tuning e RAG.
 	const winRate =
 		findMetric('rlhf_dpo', 'win_rate_vs_human_reference') ??
-		findMetric('fine_tuning', 'win_rate_vs_baseline_sft');
-	const faithfulness = findMetric('rag', 'faithfulness_rag');
+		findMetric('fine_tuning', 'win_rate_vs_baseline_sft') ??
+		findMetric('evaluation', 'win_rate_vs_baseline_sft');
+	const faithfulness = findMetric('rag', 'faithfulness_rag') ?? findMetric('evaluation', 'faithfulness_rag');
 	const totalCost = phases.reduce(
 		(sum, p) => sum + (p.cloudCostIncurred ?? 0) + (p.populationCostSummary?.totalCost ?? 0),
 		0

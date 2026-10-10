@@ -192,6 +192,8 @@ export type ComputeEstimate = {
 	// Assente con un backend che non lo calcola (es. i mock): cloud disponibile.
 	cloudAvailable?: boolean;
 	cloudUnavailableReason?: ComputeUnavailableReason | null;
+	// La GPU cloud su cui girerebbe la fase (es. "NVIDIA L4"), se disponibile.
+	cloudGpu?: string | null;
 	cloudEstimatedMinutes: number;
 	cloudCostEstimate: number; // in EUR — formattare con costLabel() in domain/labels.ts
 };

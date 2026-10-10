@@ -28,11 +28,15 @@
 			? computeUnavailableReasonLabel(estimate.localUnavailableReason)
 			: m.compute_option_local_no_gpu()
 	);
+	// Per il cloud il motivo del backend è più preciso dell'etichetta generica
+	// del codice (es. quali variabili mancano, budget insufficiente).
 	let cloudUnavailableText = $derived(
 		estimate.cloudUnavailableReason
-			? computeUnavailableReasonLabel(estimate.cloudUnavailableReason)
+			? estimate.cloudUnavailableReason.message ||
+					computeUnavailableReasonLabel(estimate.cloudUnavailableReason)
 			: m.compute_reason_backend_not_available()
 	);
+	let cloudGpuType = $derived(estimate.cloudGpu ?? gpuType);
 
 	// Consigliato = l'opzione più veloce tra quelle disponibili (a parità, il
 	// cloud); null se nessuna delle due può eseguire la fase.
@@ -95,7 +99,7 @@
 				{/if}
 				<h3>☁ {m.compute_option_cloud_title()}</h3>
 				{#if cloudAvailable}
-					<p class="option-subtitle">{m.compute_option_cloud_subtitle({ gpuType })}</p>
+					<p class="option-subtitle">{m.compute_option_cloud_subtitle({ gpuType: cloudGpuType })}</p>
 					<p class="option-duration cloud-duration">
 						{computeDurationLabel(estimate.cloudEstimatedMinutes)}
 					</p>

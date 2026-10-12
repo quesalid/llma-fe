@@ -29,6 +29,7 @@
 	} from '$lib/domain/colors';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
+	import StudentTrialPanel from '$lib/components/StudentTrialPanel.svelte';
 	import PopulationSetup from '$lib/components/PopulationSetup.svelte';
 	import DeploymentSetup from '$lib/components/DeploymentSetup.svelte';
 	import type { DeploymentFormat } from '$lib/domain/pipeline';
@@ -547,6 +548,12 @@
 				>
 			</div>
 		{/if}
+
+		<StudentTrialPanel
+			pipelineId={pipelineId ?? ''}
+			gpuType={backend.info?.gpuType ?? 'GPU'}
+			onStudentChanged={refreshDetail}
+		/>
 
 		<div class="layout">
 			<nav class="sidebar" aria-label="Fasi della pipeline">

@@ -299,6 +299,8 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_win_rate_vs_base_model();
 		case 'synthetic_pairs':
 			return m.metric_synthetic_pairs();
+		case 'benchmark_recall':
+			return m.metric_benchmark_recall();
 		case 'teacher_cost':
 			return m.metric_teacher_cost();
 	}

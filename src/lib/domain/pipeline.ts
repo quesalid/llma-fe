@@ -93,6 +93,7 @@ export type MetricType =
 	| 'win_rate_vs_base_model'
 	// Dalla distillazione reale: coppie generate dal teacher e sua spesa stimata.
 	| 'synthetic_pairs'
+	| 'benchmark_recall'
 	| 'teacher_cost';
 
 export type PhaseMetric = {
@@ -292,10 +293,12 @@ export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 		{ key: 'seed', type: 'text', default: 'random' } // range "intero qualsiasi": nessun vincolo sensato da applicare
 	],
 	rag: [
+		{ key: 'chunk_mode', type: 'select', default: 'sezioni', options: ['sezioni', 'finestra'] },
 		{ key: 'chunk_size', type: 'number', default: 512, min: 256, max: 1024 },
 		{ key: 'chunk_overlap', type: 'number', default: 50, min: 0, max: 100 },
 		{ key: 'top_k', type: 'number', default: 5, min: 3, max: 10 },
 		{ key: 'reranking_enabled', type: 'select', default: 'active', options: ['active', 'inactive'] },
+		{ key: 'hybrid_search', type: 'select', default: 'active', options: ['active', 'inactive'] },
 		{ key: 'min_similarity_threshold', type: 'number', default: 0.7, min: 0.5, max: 0.85, step: 0.05 }
 	],
 	fine_tuning: [

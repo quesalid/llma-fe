@@ -299,6 +299,7 @@ export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 		{ key: 'top_k', type: 'number', default: 5, min: 3, max: 10 },
 		{ key: 'reranking_enabled', type: 'select', default: 'active', options: ['active', 'inactive'] },
 		{ key: 'hybrid_search', type: 'select', default: 'active', options: ['active', 'inactive'] },
+		{ key: 'section_expansion', type: 'select', default: 'active', options: ['active', 'inactive'] },
 		{ key: 'min_similarity_threshold', type: 'number', default: 0.7, min: 0.5, max: 0.85, step: 0.05 }
 	],
 	fine_tuning: [

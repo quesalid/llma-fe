@@ -94,6 +94,8 @@ export type MetricType =
 	// Dalla distillazione reale: coppie generate dal teacher e sua spesa stimata.
 	| 'synthetic_pairs'
 	| 'benchmark_recall'
+	| 'fact_coverage'
+	| 'adapter_gain'
 	| 'teacher_cost';
 
 export type PhaseMetric = {
@@ -285,6 +287,8 @@ export type PhaseParamDef = {
 // modello scelto nel wizard (livello Veloce/Bilanciato/Massima qualità).
 export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 	distillation: [
+		{ key: 'generation_mode', type: 'select', default: 'piano', options: ['piano', 'libero'] },
+		{ key: 'hyperparameters', type: 'select', default: 'auto', options: ['auto', 'manual'] },
 		{ key: 'num_synthetic_prompts', type: 'number', default: 3000, min: 1000, max: 10000 },
 		{ key: 'teacher_temperature', type: 'number', default: 0.9, min: 0.7, max: 1.1, step: 0.1 },
 		{ key: 'learning_rate', type: 'number', default: 0.00002, min: 0.00001, max: 0.00005 },

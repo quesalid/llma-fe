@@ -301,6 +301,10 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_synthetic_pairs();
 		case 'benchmark_recall':
 			return m.metric_benchmark_recall();
+		case 'adapter_gain':
+			return m.metric_adapter_gain();
+		case 'fact_coverage':
+			return m.metric_fact_coverage();
 		case 'teacher_cost':
 			return m.metric_teacher_cost();
 	}

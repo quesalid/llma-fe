@@ -1,5 +1,5 @@
 import type { Criticality } from './modelClass';
-import type { ComputeUnavailableReason } from './pipeline';
+import type { ComputeUnavailableReason, TaskProfileLanguage } from './pipeline';
 
 export type AgentModelTier = 'fast' | 'balanced' | 'max_quality';
 
@@ -65,7 +65,10 @@ export type WizardCorpusFile = {
 
 export type NewPipelineDraft = {
 	name: string;
-	description: string;
+	description: string; // scopo dell'agente nel profilo del compito
+	audience: string;
+	language: TaskProfileLanguage;
+	exampleRequestsText: string; // una richiesta d'esempio per riga
 	criticality: Criticality;
 	modelTier: AgentModelTier;
 	// Modello student scelto per ciascun tier: si ricorda la scelta anche
@@ -81,6 +84,9 @@ export function emptyDraft(): NewPipelineDraft {
 	return {
 		name: '',
 		description: '',
+		audience: '',
+		language: 'it',
+		exampleRequestsText: '',
 		criticality: 'medium',
 		modelTier: 'balanced',
 		agentModelByTier: {},

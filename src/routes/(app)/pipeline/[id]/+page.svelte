@@ -30,6 +30,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
 	import StudentTrialPanel from '$lib/components/StudentTrialPanel.svelte';
+	import TaskProfilePanel from '$lib/components/TaskProfilePanel.svelte';
 	import PopulationSetup from '$lib/components/PopulationSetup.svelte';
 	import DeploymentSetup from '$lib/components/DeploymentSetup.svelte';
 	import type { DeploymentFormat } from '$lib/domain/pipeline';
@@ -547,6 +548,14 @@
 					onclick={() => (actionError = '')}>✕</button
 				>
 			</div>
+		{/if}
+
+		{#if pipeline.taskProfile}
+			<TaskProfilePanel
+				pipelineId={pipelineId ?? ''}
+				profile={pipeline.taskProfile}
+				onSaved={(profile) => pipeline && (pipeline.taskProfile = profile)}
+			/>
 		{/if}
 
 		<StudentTrialPanel

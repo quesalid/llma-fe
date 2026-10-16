@@ -21,6 +21,7 @@
 		costLabel,
 		studentModelOptionLabel
 	} from '$lib/domain/labels';
+	import { TASK_PROFILE_LANGUAGES, TASK_PROFILE_LANGUAGE_NAMES, requestsFromText } from '$lib/domain/pipeline';
 
 	const STEP_KEYS = ['domain', 'model', 'corpus', 'teacher', 'budget'] as const;
 	const CRITICALITIES: Criticality[] = ['low', 'medium', 'high'];
@@ -183,7 +184,13 @@
 						agentModel: catalog ? draft.agentModelByTier[draft.modelTier] : undefined,
 						teacherModel: draft.teacherModel,
 						teacherApiKey: draft.teacherApiKey,
-						budget: draft.budget
+						budget: draft.budget,
+						taskProfile: {
+							purpose: draft.description,
+							audience: draft.audience,
+							language: draft.language,
+							exampleRequests: requestsFromText(draft.exampleRequestsText)
+						}
 					})
 				});
 
@@ -257,6 +264,30 @@
 				placeholder={m.wizard_domain_description_placeholder()}
 				bind:value={draft.description}
 			></textarea>
+
+			<label class="field-label" for="agent-audience">{m.task_profile_audience_label()}</label>
+			<input
+				id="agent-audience"
+				type="text"
+				placeholder={m.task_profile_audience_placeholder()}
+				bind:value={draft.audience}
+			/>
+
+			<label class="field-label" for="agent-language">{m.task_profile_language_label()}</label>
+			<select id="agent-language" bind:value={draft.language}>
+				{#each TASK_PROFILE_LANGUAGES as code}
+					<option value={code}>{TASK_PROFILE_LANGUAGE_NAMES[code]}</option>
+				{/each}
+			</select>
+
+			<label class="field-label" for="agent-requests">{m.task_profile_requests_label()}</label>
+			<textarea
+				id="agent-requests"
+				rows="3"
+				placeholder={m.task_profile_requests_placeholder()}
+				bind:value={draft.exampleRequestsText}
+			></textarea>
+			<p class="hint">{m.task_profile_requests_hint()}</p>
 
 			<span class="field-label">{m.wizard_domain_criticality_label()}</span>
 			<div class="pill-row">

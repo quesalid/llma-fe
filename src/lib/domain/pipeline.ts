@@ -165,7 +165,44 @@ export type PipelineDetail = {
 	budget: number;
 	// Presente solo dopo aver avviato la fase Popolazione con più di una variante.
 	modelClass?: ModelClass;
+	// Profilo del compito (backend lib/task_profile.py), completo dei default.
+	taskProfile?: TaskProfile;
 };
+
+// Profilo del compito: le fasi ne ricavano ciò che dipende dal compito
+// (tipi di esempio, scenari degli strumenti). Testo libero, NON tradotto.
+export type TaskProfile = {
+	purpose: string;
+	audience: string;
+	language: TaskProfileLanguage;
+	exampleRequests: string[];
+};
+
+export type TaskProfileLanguage = 'it' | 'en' | 'de' | 'es' | 'fr' | 'pt' | 'zh';
+
+export const TASK_PROFILE_LANGUAGES: TaskProfileLanguage[] = ['it', 'en', 'de', 'es', 'fr', 'pt', 'zh'];
+
+// Nomi delle lingue nella lingua stessa: uguali in tutte le traduzioni.
+export const TASK_PROFILE_LANGUAGE_NAMES: Record<string, string> = {
+	it: 'Italiano',
+	en: 'English',
+	de: 'Deutsch',
+	es: 'Español',
+	fr: 'Français',
+	pt: 'Português',
+	zh: '中文'
+};
+
+export const MAX_EXAMPLE_REQUESTS = 20;
+
+// Una richiesta d'esempio per riga, senza righe vuote.
+export function requestsFromText(text: string): string[] {
+	return text
+		.split('\n')
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.slice(0, MAX_EXAMPLE_REQUESTS);
+}
 
 // Fasi computazionalmente pesanti: prima di avviarle (rerun o avanzamento) si chiede
 // all'utente dove eseguirle (locale vs cloud), mostrando tempo stimato e costo cloud.

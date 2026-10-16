@@ -368,6 +368,7 @@
 	"param_option_rag_section_expansion_inactive": "Inactif",
 	"metric_benchmark_recall": "Récupération sur les questions du benchmark",
 	"param_desc_distillation_generation_mode": "Comment générer les exemples : selon le plan (carte des faits du corpus, exemples par type, couverture mesurée, recommandé) ou librement, un nombre fixe de paires par passage.",
+	"param_desc_distillation_example_types": "Types de question des exemples. \"auto\" : proposés par le teacher à partir du profil de la tâche et du corpus. Pour les fixer : \"nom: description; ...\", avec [elenco] à la fin pour les réponses par étapes (le rapport de la phase montre ceux utilisés sous cette forme).",
 	"param_option_distillation_generation_mode_piano": "Selon le plan",
 	"param_option_distillation_generation_mode_libero": "Libre",
 	"param_desc_distillation_hyperparameters": "Époques et taux d'apprentissage : automatiques (selon le nombre d'exemples et la taille du modèle, avec arrêt anticipé) ou ceux indiqués ici.",

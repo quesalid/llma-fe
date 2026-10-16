@@ -325,6 +325,8 @@ export type PhaseParamDef = {
 export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 	distillation: [
 		{ key: 'generation_mode', type: 'select', default: 'piano', options: ['piano', 'libero'] },
+		// "auto" = tipi di domanda proposti dal teacher; altrimenti "nome: descrizione; ..." (vedi il report).
+		{ key: 'example_types', type: 'text', default: 'auto' },
 		{ key: 'hyperparameters', type: 'select', default: 'auto', options: ['auto', 'manual'] },
 		{ key: 'num_synthetic_prompts', type: 'number', default: 3000, min: 1000, max: 10000 },
 		{ key: 'teacher_temperature', type: 'number', default: 0.9, min: 0.7, max: 1.1, step: 0.1 },

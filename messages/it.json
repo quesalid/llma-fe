@@ -368,6 +368,7 @@
 	"param_option_rag_section_expansion_inactive": "Disattivo",
 	"metric_benchmark_recall": "Recupero sulle domande del benchmark",
 	"param_desc_distillation_generation_mode": "Come generare gli esempi: dal piano (mappa dei fatti del corpus, esempi per tipo e copertura misurata, consigliato) o liberamente, un numero fisso di coppie per brano.",
+	"param_desc_distillation_example_types": "Tipi di domanda degli esempi. \"auto\": li propone il teacher dal profilo del compito e dal corpus. Per fissarli: \"nome: descrizione; ...\", con [elenco] in fondo per le risposte a passaggi (il report della fase mostra quelli usati in questa forma).",
 	"param_option_distillation_generation_mode_piano": "Dal piano",
 	"param_option_distillation_generation_mode_libero": "Libero",
 	"param_desc_distillation_hyperparameters": "Epoche e learning rate: automatici (in base a quantità di esempi e taglia del modello, con arresto anticipato) o quelli indicati qui.",

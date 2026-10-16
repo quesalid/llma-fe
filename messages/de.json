@@ -368,6 +368,7 @@
 	"param_option_rag_section_expansion_inactive": "Inaktiv",
 	"metric_benchmark_recall": "Abruf bei Benchmark-Fragen",
 	"param_desc_distillation_generation_mode": "Wie Beispiele erzeugt werden: nach Plan (Faktenkarte des Korpus, Beispiele nach Typ, gemessene Abdeckung, empfohlen) oder frei, feste Anzahl Paare pro Abschnitt.",
+	"param_desc_distillation_example_types": "Fragetypen der Beispiele. \"auto\": vom Teacher aus Aufgabenprofil und Korpus vorgeschlagen. Zum Festlegen: \"name: beschreibung; ...\", mit [elenco] am Ende für schrittweise Antworten (der Phasenbericht zeigt die verwendeten in dieser Form).",
 	"param_option_distillation_generation_mode_piano": "Nach Plan",
 	"param_option_distillation_generation_mode_libero": "Frei",
 	"param_desc_distillation_hyperparameters": "Epochen und Lernrate: automatisch (nach Beispielanzahl und Modellgröße, mit vorzeitigem Abbruch) oder die hier angegebenen.",

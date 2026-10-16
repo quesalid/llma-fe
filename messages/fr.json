@@ -446,5 +446,9 @@
 	"task_profile_requests_label": "Exemples de demandes",
 	"task_profile_requests_placeholder": "Une demande par ligne, comme l'écrirait un utilisateur",
 	"task_profile_requests_hint": "Facultatives, jusqu'à 20 : elles aident à générer des exemples d'entraînement proches des demandes réelles.",
-	"task_profile_error_save": "Impossible d'enregistrer le profil de la tâche."
+	"task_profile_error_save": "Impossible d'enregistrer le profil de la tâche.",
+	"param_desc_evaluation_benchmark_split": "Partie du benchmark à utiliser : développement pendant l'ajustement des paramètres et des données, vérification une seule fois à la fin pour une mesure non influencée par les ajustements.",
+	"param_option_evaluation_benchmark_split_sviluppo": "Développement",
+	"param_option_evaluation_benchmark_split_verifica": "Vérification finale",
+	"param_option_evaluation_benchmark_split_tutto": "Tout"
 }

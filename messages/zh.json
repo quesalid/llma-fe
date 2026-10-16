@@ -446,5 +446,9 @@
 	"task_profile_requests_label": "示例请求",
 	"task_profile_requests_placeholder": "每行一个请求，按用户的写法",
 	"task_profile_requests_hint": "可选，最多 20 条：有助于生成与真实请求相似的训练示例。",
-	"task_profile_error_save": "无法保存任务概况。"
+	"task_profile_error_save": "无法保存任务概况。",
+	"param_desc_evaluation_benchmark_split": "使用的基准部分：调整参数和数据时用开发部分，最后只用一次验证部分，得到不受调整影响的测量。",
+	"param_option_evaluation_benchmark_split_sviluppo": "开发",
+	"param_option_evaluation_benchmark_split_verifica": "最终验证",
+	"param_option_evaluation_benchmark_split_tutto": "全部"
 }

@@ -446,5 +446,9 @@
 	"task_profile_requests_label": "Example requests",
 	"task_profile_requests_placeholder": "One request per line, as a user would write it",
 	"task_profile_requests_hint": "Optional, up to 20: they help generate training examples similar to real requests.",
-	"task_profile_error_save": "Could not save the task profile."
+	"task_profile_error_save": "Could not save the task profile.",
+	"param_desc_evaluation_benchmark_split": "Benchmark part to use: development while tuning parameters and data, verification only once at the end for a measure not influenced by the tuning.",
+	"param_option_evaluation_benchmark_split_sviluppo": "Development",
+	"param_option_evaluation_benchmark_split_verifica": "Final verification",
+	"param_option_evaluation_benchmark_split_tutto": "All"
 }

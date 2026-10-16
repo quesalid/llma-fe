@@ -446,5 +446,9 @@
 	"task_profile_requests_label": "Pedidos de exemplo",
 	"task_profile_requests_placeholder": "Um pedido por linha, como um utilizador o escreveria",
 	"task_profile_requests_hint": "Opcionais, até 20: ajudam a gerar exemplos de treino semelhantes aos pedidos reais.",
-	"task_profile_error_save": "Não foi possível guardar o perfil da tarefa."
+	"task_profile_error_save": "Não foi possível guardar o perfil da tarefa.",
+	"param_desc_evaluation_benchmark_split": "Parte do benchmark a usar: desenvolvimento enquanto se ajustam parâmetros e dados, verificação uma única vez no fim para uma medida não influenciada pelos ajustes.",
+	"param_option_evaluation_benchmark_split_sviluppo": "Desenvolvimento",
+	"param_option_evaluation_benchmark_split_verifica": "Verificação final",
+	"param_option_evaluation_benchmark_split_tutto": "Tudo"
 }

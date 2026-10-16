@@ -382,6 +382,7 @@ export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 	],
 	evaluation: [
 		{ key: 'benchmark_size', type: 'number', default: 150, min: 80, max: 300 },
+		{ key: 'benchmark_split', type: 'select', default: 'sviluppo', options: ['sviluppo', 'verifica', 'tutto'] },
 		{ key: 'min_improvement_over_baseline_pct', type: 'number', default: 10, min: 5, max: 15 }
 	],
 	guardrails: [

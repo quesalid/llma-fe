@@ -446,5 +446,9 @@
 	"task_profile_requests_label": "Beispielanfragen",
 	"task_profile_requests_placeholder": "Eine Anfrage pro Zeile, so wie ein Nutzer sie schreiben würde",
 	"task_profile_requests_hint": "Optional, bis zu 20: Sie helfen, Trainingsbeispiele ähnlich den echten Anfragen zu erzeugen.",
-	"task_profile_error_save": "Das Aufgabenprofil konnte nicht gespeichert werden."
+	"task_profile_error_save": "Das Aufgabenprofil konnte nicht gespeichert werden.",
+	"param_desc_evaluation_benchmark_split": "Zu verwendender Teil des Benchmarks: Entwicklung beim Anpassen von Parametern und Daten, Verifikation nur einmal am Ende für eine von den Anpassungen unbeeinflusste Messung.",
+	"param_option_evaluation_benchmark_split_sviluppo": "Entwicklung",
+	"param_option_evaluation_benchmark_split_verifica": "Abschließende Verifikation",
+	"param_option_evaluation_benchmark_split_tutto": "Alles"
 }

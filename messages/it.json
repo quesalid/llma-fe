@@ -446,5 +446,9 @@
 	"task_profile_requests_label": "Richieste d'esempio",
 	"task_profile_requests_placeholder": "Una richiesta per riga, come la scriverebbe un utente",
 	"task_profile_requests_hint": "Facoltative, fino a 20: aiutano a generare esempi di addestramento simili alle richieste reali.",
-	"task_profile_error_save": "Impossibile salvare il profilo del compito."
+	"task_profile_error_save": "Impossibile salvare il profilo del compito.",
+	"param_desc_evaluation_benchmark_split": "Parte del benchmark da usare: sviluppo mentre si correggono parametri e dati, verifica una sola volta alla fine per una misura non influenzata dalle correzioni.",
+	"param_option_evaluation_benchmark_split_sviluppo": "Sviluppo",
+	"param_option_evaluation_benchmark_split_verifica": "Verifica finale",
+	"param_option_evaluation_benchmark_split_tutto": "Tutto"
 }

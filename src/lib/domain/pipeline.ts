@@ -355,7 +355,8 @@ export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 			type: 'select',
 			default: 'attention_only',
 			options: ['attention_only', 'attention_mlp']
-		}
+		},
+		{ key: 'case_answers', type: 'select', default: 'complete', options: ['complete', 'originali'] }
 	],
 	rlhf_dpo: [
 		{ key: 'beta', type: 'number', default: 0.1, min: 0.05, max: 0.3, step: 0.01 },

@@ -450,5 +450,8 @@
 	"param_desc_evaluation_benchmark_split": "Parte del benchmark que usar: desarrollo mientras se ajustan parámetros y datos, verificación una sola vez al final para una medida no influida por los ajustes.",
 	"param_option_evaluation_benchmark_split_sviluppo": "Desarrollo",
 	"param_option_evaluation_benchmark_split_verifica": "Verificación final",
-	"param_option_evaluation_benchmark_split_tutto": "Todo"
+	"param_option_evaluation_benchmark_split_tutto": "Todo",
+	"param_desc_fine_tuning_case_answers": "Respuestas de los casos entrenados con los pasajes del RAG: completas, reescritas por el teacher conservando todos los datos de la respuesta original (evita que el modelo aprenda respuestas demasiado breves), o las originales.",
+	"param_option_fine_tuning_case_answers_complete": "Completas (teacher)",
+	"param_option_fine_tuning_case_answers_originali": "Originales"
 }

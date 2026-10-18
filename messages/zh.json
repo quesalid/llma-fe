@@ -450,5 +450,8 @@
 	"param_desc_evaluation_benchmark_split": "使用的基准部分：调整参数和数据时用开发部分，最后只用一次验证部分，得到不受调整影响的测量。",
 	"param_option_evaluation_benchmark_split_sviluppo": "开发",
 	"param_option_evaluation_benchmark_split_verifica": "最终验证",
-	"param_option_evaluation_benchmark_split_tutto": "全部"
+	"param_option_evaluation_benchmark_split_tutto": "全部",
+	"param_desc_fine_tuning_case_answers": "带 RAG 段落训练的案例回答：完整版（由 teacher 改写并保留原回答的全部数据，避免模型学到过短的回答）或原始版。",
+	"param_option_fine_tuning_case_answers_complete": "完整（teacher）",
+	"param_option_fine_tuning_case_answers_originali": "原始"
 }

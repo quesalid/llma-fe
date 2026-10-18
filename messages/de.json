@@ -450,5 +450,8 @@
 	"param_desc_evaluation_benchmark_split": "Zu verwendender Teil des Benchmarks: Entwicklung beim Anpassen von Parametern und Daten, Verifikation nur einmal am Ende für eine von den Anpassungen unbeeinflusste Messung.",
 	"param_option_evaluation_benchmark_split_sviluppo": "Entwicklung",
 	"param_option_evaluation_benchmark_split_verifica": "Abschließende Verifikation",
-	"param_option_evaluation_benchmark_split_tutto": "Alles"
+	"param_option_evaluation_benchmark_split_tutto": "Alles",
+	"param_desc_fine_tuning_case_answers": "Antworten der mit RAG-Passagen trainierten Fälle: vollständig, vom Teacher unter Beibehaltung aller Daten der Originalantwort umgeschrieben (verhindert zu kurze Antworten), oder die Originale.",
+	"param_option_fine_tuning_case_answers_complete": "Vollständig (Teacher)",
+	"param_option_fine_tuning_case_answers_originali": "Original"
 }

@@ -31,6 +31,7 @@
 	import ComputeChoiceModal from '$lib/components/ComputeChoiceModal.svelte';
 	import StudentTrialPanel from '$lib/components/StudentTrialPanel.svelte';
 	import TaskProfilePanel from '$lib/components/TaskProfilePanel.svelte';
+	import PipelineToolsPanel from '$lib/components/tools/PipelineToolsPanel.svelte';
 	import PopulationSetup from '$lib/components/PopulationSetup.svelte';
 	import DeploymentSetup from '$lib/components/DeploymentSetup.svelte';
 	import type { DeploymentFormat } from '$lib/domain/pipeline';
@@ -557,6 +558,8 @@
 				onSaved={(profile) => pipeline && (pipeline.taskProfile = profile)}
 			/>
 		{/if}
+
+		<PipelineToolsPanel pipelineId={pipelineId ?? ''} />
 
 		<StudentTrialPanel
 			pipelineId={pipelineId ?? ''}

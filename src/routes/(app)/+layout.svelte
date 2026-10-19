@@ -25,6 +25,10 @@
 {#if auth.isLoggedIn}
 	<div class="shell">
 		<header class="top-bar">
+			<nav class="nav" aria-label="Menu">
+				<a href="/">{m.nav_home()}</a>
+				<a href="/tools">{m.nav_tools()}</a>
+			</nav>
 			<span class="user-label">{auth.user?.name}</span>
 			<button class="logout-btn" type="button" onclick={handleLogout}>{m.home_logout()}</button>
 		</header>
@@ -52,6 +56,22 @@
 		justify-content: flex-end;
 		gap: 12px;
 		padding: 24px 24px 0;
+	}
+
+	.nav {
+		display: flex;
+		gap: 16px;
+		margin-right: auto;
+	}
+
+	.nav a {
+		font-size: 14px;
+		color: #1e5c9c;
+		text-decoration: none;
+	}
+
+	.nav a:hover {
+		text-decoration: underline;
 	}
 
 	.user-label {

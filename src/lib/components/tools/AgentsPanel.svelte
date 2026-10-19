@@ -85,6 +85,7 @@
 				{#if agent.access === null || agent.access === 'rejected' || agent.access === 'revoked'}
 					<input
 						type="text"
+						autocomplete="off"
 						placeholder={m.tools_agents_message_placeholder()}
 						aria-label={m.tools_agents_message_placeholder()}
 						bind:value={messages[agent.pipelineId]}

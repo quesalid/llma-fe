@@ -78,15 +78,15 @@
 					{/each}
 				</select>
 			{:else if schema.type === 'array' && schema.items?.enum}
-				<input id={`cfg-${key}`} type="text" placeholder={schema.items.enum.join(', ')} bind:value={values[key]} />
+				<input id={`cfg-${key}`} type="text" autocomplete="off" spellcheck="false" placeholder={schema.items.enum.join(', ')} bind:value={values[key]} />
 				<p class="hint">{m.tools_catalog_list_hint()}</p>
 			{:else if schema.type === 'array'}
-				<input id={`cfg-${key}`} type="text" bind:value={values[key]} />
+				<input id={`cfg-${key}`} type="text" autocomplete="off" spellcheck="false" bind:value={values[key]} />
 				<p class="hint">{m.tools_catalog_list_hint()}</p>
 			{:else if schema.type === 'integer'}
-				<input id={`cfg-${key}`} type="number" min={schema.minimum} max={schema.maximum} bind:value={values[key]} />
+				<input id={`cfg-${key}`} type="number" autocomplete="off" min={schema.minimum} max={schema.maximum} bind:value={values[key]} />
 			{:else}
-				<input id={`cfg-${key}`} type="text" bind:value={values[key]} />
+				<input id={`cfg-${key}`} type="text" autocomplete="off" spellcheck="false" bind:value={values[key]} />
 				{#if key.endsWith('_env')}
 					<p class="hint">{m.tools_form_credentials_hint()}</p>
 				{/if}

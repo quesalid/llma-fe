@@ -76,7 +76,7 @@
 
 <div class="form">
 	<label for="tool-name">{m.tools_form_name()}</label>
-	<input id="tool-name" type="text" placeholder="es. apri_ticket" bind:value={name} />
+	<input id="tool-name" type="text" autocomplete="off" spellcheck="false" placeholder="es. apri_ticket" bind:value={name} />
 
 	<label for="tool-description">{m.tools_form_description()}</label>
 	<textarea id="tool-description" rows="3" placeholder={m.tools_form_description_placeholder()} bind:value={description}
@@ -101,7 +101,7 @@
 			</div>
 			<div class="url">
 				<label for="tool-url">URL</label>
-				<input id="tool-url" type="text" bind:value={url} />
+				<input id="tool-url" type="url" autocomplete="off" spellcheck="false" bind:value={url} />
 			</div>
 		</div>
 	{/if}
@@ -110,7 +110,7 @@
 	<textarea id="tool-parameters" class="code" rows="8" bind:value={parametersText}></textarea>
 
 	<label for="tool-credentials">{m.tools_form_credentials()}</label>
-	<input id="tool-credentials" type="text" placeholder="es. HELPDESK_TOKEN" bind:value={credentialsText} />
+	<input id="tool-credentials" type="text" autocomplete="off" spellcheck="false" placeholder="es. HELPDESK_TOKEN" bind:value={credentialsText} />
 	<p class="hint">{m.tools_form_credentials_hint()}</p>
 
 	{#if localError || error}

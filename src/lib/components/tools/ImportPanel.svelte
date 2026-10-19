@@ -92,16 +92,17 @@
 		<textarea id="oa-document" class="code" rows="8" placeholder="openapi: 3.0.3 ..." bind:value={documentText}></textarea>
 		<input type="file" accept=".json,.yaml,.yml" onchange={loadFile} />
 		<label for="oa-base">{m.tools_import_openapi_base_url()}</label>
-		<input id="oa-base" type="text" placeholder="https://api.example.com/v1" bind:value={baseUrl} />
+		<input id="oa-base" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/v1" bind:value={baseUrl} />
 	{:else}
 		<label for="mcp-url">{m.tools_import_mcp_url()}</label>
-		<input id="mcp-url" type="text" placeholder="https://mcp.example.com/mcp" bind:value={serverUrl} />
+		<input id="mcp-url" name="mcp-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://mcp.example.com/mcp" bind:value={serverUrl} />
 		<label for="mcp-token">{m.tools_import_mcp_token()}</label>
-		<input id="mcp-token" type="password" autocomplete="off" bind:value={token} />
+		<!-- new-password: il gestore delle password non ci mette la password dell'app. -->
+		<input id="mcp-token" name="mcp-token" type="password" autocomplete="new-password" bind:value={token} />
 		<p class="hint">{m.tools_import_mcp_token_hint()}</p>
 	{/if}
 	<label for="imp-env">{m.tools_import_credentials_env()}</label>
-	<input id="imp-env" type="text" placeholder="es. CRM_TOKEN" bind:value={credentialsEnv} />
+	<input id="imp-env" type="text" autocomplete="off" spellcheck="false" placeholder="es. CRM_TOKEN" bind:value={credentialsEnv} />
 	<p class="hint">{m.tools_form_credentials_hint()}</p>
 
 	<div class="actions">
@@ -117,7 +118,7 @@
 						<input type="checkbox" aria-label={candidate.tool.name} bind:checked={chosen[i]} />
 						<div class="body">
 							<div class="head">
-								<input class="name" type="text" aria-label={m.tools_form_name()} bind:value={candidate.tool.name} />
+								<input class="name" type="text" autocomplete="off" spellcheck="false" aria-label={m.tools_form_name()} bind:value={candidate.tool.name} />
 								<select aria-label={m.tools_form_effect()} bind:value={candidate.tool.effect}>
 									{#each TOOL_EFFECTS as option}
 										<option value={option}>{effectLabel(option)}</option>
@@ -157,6 +158,7 @@
 		color: #1f2328;
 	}
 	input[type='text'],
+	input[type='url'],
 	input[type='password'],
 	textarea,
 	select {

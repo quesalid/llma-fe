@@ -11,6 +11,7 @@
 	import {
 		agentStatusLabel,
 		effectLabel,
+		isSqlTool,
 		sourceLabel,
 		type CatalogEntry,
 		type Tool,
@@ -96,6 +97,37 @@
 		tools = tools.filter((t) => t.id !== target.id);
 	}
 
+	// Database d'esempio di uno strumento query_sql (B1).
+	async function uploadSample(tool: Tool, event: Event) {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		error = '';
+		notice = '';
+		const form = new FormData();
+		form.append('file', file);
+		const res = await apiFetch(`/api/tools/${tool.id}/sample`, { method: 'POST', body: form });
+		if (!res.ok) {
+			error = await apiErrorMessage(res, m.tools_error_generic());
+			return;
+		}
+		const saved: Tool = await res.json();
+		tools = tools.map((t) => (t.id === saved.id ? saved : t));
+		if (saved.emptyTables?.length) notice = m.tools_sample_empty({ tables: saved.emptyTables.join(', ') });
+	}
+
+	async function removeSample(tool: Tool) {
+		error = '';
+		const res = await apiFetch(`/api/tools/${tool.id}/sample`, { method: 'DELETE' });
+		if (!res.ok) {
+			error = await apiErrorMessage(res, m.tools_error_generic());
+			return;
+		}
+		const saved: Tool = await res.json();
+		tools = tools.map((t) => (t.id === saved.id ? saved : t));
+	}
+
 	onMount(load);
 </script>
 
@@ -148,6 +180,18 @@
 							<span class="description">{tool.description}</span>
 							{#if tool.credentials.length}
 								<span class="credentials">{m.tools_credentials_list({ names: tool.credentials.join(', ') })}</span>
+							{/if}
+							{#if isSqlTool(tool)}
+								<div class="sample">
+									<span>{tool.sample ? m.tools_sample_label({ name: tool.sample }) : m.tools_sample_none()}</span>
+									<label class="link-btn">
+										{m.tools_sample_upload()}
+										<input type="file" accept=".sqlite,.sqlite3,.db,.sql" hidden onchange={(e) => uploadSample(tool, e)} />
+									</label>
+									{#if tool.sample}
+										<button type="button" class="link-btn danger" onclick={() => removeSample(tool)}>{m.tools_sample_remove()}</button>
+									{/if}
+								</div>
 							{/if}
 						</div>
 						<div class="side">
@@ -323,6 +367,17 @@
 		flex-direction: column;
 		gap: 4px;
 		align-items: flex-end;
+	}
+	.sample {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		font-size: 12px;
+		color: #6b7280;
+	}
+	.sample label {
+		cursor: pointer;
 	}
 	.link-btn {
 		background: none;

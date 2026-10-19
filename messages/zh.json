@@ -530,5 +530,10 @@
 	"tools_pipeline_intro": "该智能体可使用的工具；Tool use 和评估阶段将使用它们。",
 	"tools_pipeline_choose": "选择",
 	"tools_pipeline_manage": "管理工具",
-	"tools_pipeline_none": "未选择工具。"
+	"tools_pipeline_none": "未选择工具。",
+	"tools_sample_label": "示例数据库：{name}",
+	"tools_sample_none": "没有示例数据库：teacher 将根据结构生成数据。",
+	"tools_sample_upload": "上传示例数据库",
+	"tools_sample_remove": "移除",
+	"tools_sample_empty": "没有数据的表，将由 teacher 填充：{tables}。"
 }

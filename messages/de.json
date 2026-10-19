@@ -530,5 +530,10 @@
 	"tools_pipeline_intro": "Die Werkzeuge, die dieser Agent verwenden kann; die Phasen Tool use und Bewertung verwenden sie.",
 	"tools_pipeline_choose": "Auswählen",
 	"tools_pipeline_manage": "Werkzeuge verwalten",
-	"tools_pipeline_none": "Keine Werkzeuge ausgewählt."
+	"tools_pipeline_none": "Keine Werkzeuge ausgewählt.",
+	"tools_sample_label": "Beispieldatenbank: {name}",
+	"tools_sample_none": "Keine Beispieldatenbank: Der Teacher erzeugt die Daten aus dem Schema.",
+	"tools_sample_upload": "Beispieldatenbank hochladen",
+	"tools_sample_remove": "Entfernen",
+	"tools_sample_empty": "Tabellen ohne Daten, die der Teacher füllt: {tables}."
 }

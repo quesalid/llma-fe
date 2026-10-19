@@ -530,5 +530,10 @@
 	"tools_pipeline_intro": "Les outils que cet agent pourra utiliser ; les phases Tool use et Évaluation les utiliseront.",
 	"tools_pipeline_choose": "Choisir",
 	"tools_pipeline_manage": "Gérer les outils",
-	"tools_pipeline_none": "Aucun outil choisi."
+	"tools_pipeline_none": "Aucun outil choisi.",
+	"tools_sample_label": "Base de données d'exemple : {name}",
+	"tools_sample_none": "Aucune base de données d'exemple : le teacher générera les données à partir du schéma.",
+	"tools_sample_upload": "Charger une base de données d'exemple",
+	"tools_sample_remove": "Retirer",
+	"tools_sample_empty": "Tables sans données, que le teacher remplira : {tables}."
 }

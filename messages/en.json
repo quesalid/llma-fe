@@ -530,5 +530,10 @@
 	"tools_pipeline_intro": "The tools this agent will be able to use; the Tool use and Evaluation phases will use them.",
 	"tools_pipeline_choose": "Choose",
 	"tools_pipeline_manage": "Manage tools",
-	"tools_pipeline_none": "No tools chosen."
+	"tools_pipeline_none": "No tools chosen.",
+	"tools_sample_label": "Sample database: {name}",
+	"tools_sample_none": "No sample database: the teacher will generate the data from the schema.",
+	"tools_sample_upload": "Upload sample database",
+	"tools_sample_remove": "Remove",
+	"tools_sample_empty": "Tables without data, which the teacher will fill: {tables}."
 }

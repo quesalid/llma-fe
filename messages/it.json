@@ -530,5 +530,10 @@
 	"tools_pipeline_intro": "Gli strumenti che questo agente potrà usare; le fasi Tool use e Valutazione li useranno.",
 	"tools_pipeline_choose": "Scegli",
 	"tools_pipeline_manage": "Gestisci gli strumenti",
-	"tools_pipeline_none": "Nessuno strumento scelto."
+	"tools_pipeline_none": "Nessuno strumento scelto.",
+	"tools_sample_label": "Database d'esempio: {name}",
+	"tools_sample_none": "Nessun database d'esempio: i dati li genererà il teacher dallo schema.",
+	"tools_sample_upload": "Carica database d'esempio",
+	"tools_sample_remove": "Rimuovi",
+	"tools_sample_empty": "Tabelle senza dati, che riempirà il teacher: {tables}."
 }

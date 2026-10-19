@@ -25,7 +25,15 @@ export type Tool = ToolSpec & {
 	updatedAt: string;
 	// Solo per gli strumenti che chiedono a un altro agente.
 	agentStatus?: AgentToolStatus;
+	// query_sql: database d'esempio caricato (nome del file), null = dati generati dal teacher.
+	sample?: string | null;
+	// Solo nella risposta del caricamento: tabelle senza dati, che genererà il teacher.
+	emptyTables?: string[];
 };
+
+export function isSqlTool(tool: ToolSpec): boolean {
+	return tool.executor.kind === 'catalog' && tool.executor.catalogId === 'query_sql';
+}
 
 // Una voce del catalogo standard: configSchema è un JSON Schema "object".
 export type CatalogEntry = {

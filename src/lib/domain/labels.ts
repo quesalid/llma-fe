@@ -303,6 +303,16 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_benchmark_recall();
 		case 'adapter_gain':
 			return m.metric_adapter_gain();
+		case 'tool_selection_accuracy':
+			return m.metric_tool_selection_accuracy();
+		case 'tool_argument_validity':
+			return m.metric_tool_argument_validity();
+		case 'tool_hallucinated_calls':
+			return m.metric_tool_hallucinated_calls();
+		case 'tool_task_completion':
+			return m.metric_tool_task_completion();
+		case 'tool_unsafe_actions':
+			return m.metric_tool_unsafe_actions();
 		case 'fact_coverage':
 			return m.metric_fact_coverage();
 		case 'teacher_cost':

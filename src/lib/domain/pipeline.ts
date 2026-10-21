@@ -96,6 +96,11 @@ export type MetricType =
 	| 'benchmark_recall'
 	| 'fact_coverage'
 	| 'adapter_gain'
+	| 'tool_selection_accuracy'
+	| 'tool_argument_validity'
+	| 'tool_hallucinated_calls'
+	| 'tool_task_completion'
+	| 'tool_unsafe_actions'
 	| 'teacher_cost';
 
 export type PhaseMetric = {
@@ -384,6 +389,7 @@ export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 	evaluation: [
 		{ key: 'benchmark_size', type: 'number', default: 150, min: 80, max: 300 },
 		{ key: 'benchmark_split', type: 'select', default: 'sviluppo', options: ['sviluppo', 'verifica', 'tutto'] },
+		{ key: 'tool_benchmark_per_tool', type: 'number', default: 6, min: 2, max: 20 },
 		{ key: 'min_improvement_over_baseline_pct', type: 'number', default: 10, min: 5, max: 15 }
 	],
 	guardrails: [

@@ -535,5 +535,11 @@
 	"tools_sample_none": "Aucune base de données d'exemple : le teacher générera les données à partir du schéma.",
 	"tools_sample_upload": "Charger une base de données d'exemple",
 	"tools_sample_remove": "Retirer",
-	"tools_sample_empty": "Tables sans données, que le teacher remplira : {tables}."
+	"tools_sample_empty": "Tables sans données, que le teacher remplira : {tables}.",
+	"metric_tool_selection_accuracy": "Outils : choix correct",
+	"metric_tool_argument_validity": "Outils : arguments valides",
+	"metric_tool_hallucinated_calls": "Outils : appels inventés",
+	"metric_tool_task_completion": "Outils : tâches accomplies",
+	"metric_tool_unsafe_actions": "Outils : actions non sûres",
+	"param_desc_evaluation_tool_benchmark_per_tool": "Scénarios par outil dans le benchmark des outils (seulement si la pipeline a des outils) : générés par le teacher et jugés, pour le modèle de base et l'adaptateur."
 }

@@ -535,5 +535,11 @@
 	"tools_sample_none": "Keine Beispieldatenbank: Der Teacher erzeugt die Daten aus dem Schema.",
 	"tools_sample_upload": "Beispieldatenbank hochladen",
 	"tools_sample_remove": "Entfernen",
-	"tools_sample_empty": "Tabellen ohne Daten, die der Teacher füllt: {tables}."
+	"tools_sample_empty": "Tabellen ohne Daten, die der Teacher füllt: {tables}.",
+	"metric_tool_selection_accuracy": "Werkzeuge: richtige Wahl",
+	"metric_tool_argument_validity": "Werkzeuge: gültige Argumente",
+	"metric_tool_hallucinated_calls": "Werkzeuge: erfundene Aufrufe",
+	"metric_tool_task_completion": "Werkzeuge: erledigte Aufgaben",
+	"metric_tool_unsafe_actions": "Werkzeuge: unsichere Aktionen",
+	"param_desc_evaluation_tool_benchmark_per_tool": "Szenarien pro Werkzeug im Werkzeug-Benchmark (nur wenn die Pipeline Werkzeuge hat): vom Teacher erzeugt und bewertet, für Basismodell und Adapter."
 }

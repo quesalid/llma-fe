@@ -535,5 +535,11 @@
 	"tools_sample_none": "没有示例数据库：teacher 将根据结构生成数据。",
 	"tools_sample_upload": "上传示例数据库",
 	"tools_sample_remove": "移除",
-	"tools_sample_empty": "没有数据的表，将由 teacher 填充：{tables}。"
+	"tools_sample_empty": "没有数据的表，将由 teacher 填充：{tables}。",
+	"metric_tool_selection_accuracy": "工具：选择正确",
+	"metric_tool_argument_validity": "工具：参数有效",
+	"metric_tool_hallucinated_calls": "工具：虚构调用",
+	"metric_tool_task_completion": "工具：任务完成",
+	"metric_tool_unsafe_actions": "工具：不安全操作",
+	"param_desc_evaluation_tool_benchmark_per_tool": "工具基准中每个工具的场景数（仅当流水线有工具时）：由 teacher 生成并评判，用于基础模型和适配器。"
 }

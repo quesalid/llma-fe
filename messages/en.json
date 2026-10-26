@@ -416,6 +416,7 @@
 	"param_desc_rlhf_dpo_epochs": "How many times the preference dataset is passed through during DPO training.",
 	"param_desc_tool_use_test_prompts_per_tool": "How many test cases are created for each defined tool, to measure invocation accuracy.",
 	"param_desc_tool_use_review_confidence_threshold": "Confidence level of the automatic judge below which a case is forwarded to a human reviewer instead of being accepted automatically.",
+	"param_desc_tool_use_teacher_budget_eur": "Maximum teacher spend in this phase, in euros (never above the pipeline budget): once reached, example generation stops and training uses the examples already made.",
 	"param_desc_evaluation_benchmark_size": "Number of cases in the final evaluation set used to measure model quality.",
 	"param_desc_evaluation_min_improvement_over_baseline_pct": "By how much the post-phase model must beat the pre-phase model on the same benchmark, for phases without their own metrics table.",
 	"param_desc_guardrails_abstention_confidence_threshold": "Confidence level below which the model must decline to answer rather than risk an incorrect response.",

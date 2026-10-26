@@ -416,6 +416,7 @@
 	"param_desc_rlhf_dpo_epochs": "Quantas vezes o dataset de preferências é percorrido durante o treinamento DPO.",
 	"param_desc_tool_use_test_prompts_per_tool": "Quantos casos de teste são criados para cada tool definida, para medir a precisão de invocação.",
 	"param_desc_tool_use_review_confidence_threshold": "Nível de confiança do juiz automático abaixo do qual um caso é encaminhado a um revisor humano em vez de ser aceito automaticamente.",
+	"param_desc_tool_use_teacher_budget_eur": "Gasto máximo do teacher nesta fase, em euros (nunca acima do orçamento da pipeline): ao atingi-lo, a geração de exemplos para e treina-se com os já feitos.",
 	"param_desc_evaluation_benchmark_size": "Número de casos no conjunto de avaliação final usado para medir a qualidade do modelo.",
 	"param_desc_evaluation_min_improvement_over_baseline_pct": "Em quanto o modelo pós-fase deve superar o modelo pré-fase no mesmo benchmark, para fases sem tabela de métricas própria.",
 	"param_desc_guardrails_abstention_confidence_threshold": "Nível de confiança abaixo do qual o modelo deve recusar-se a responder em vez de arriscar uma resposta incorreta.",

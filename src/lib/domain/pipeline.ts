@@ -384,7 +384,8 @@ export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 			min: 0.6,
 			max: 0.8,
 			step: 0.05
-		}
+		},
+		{ key: 'teacher_budget_eur', type: 'number', default: 2.5, min: 0.5, max: 10, step: 0.5 }
 	],
 	evaluation: [
 		{ key: 'benchmark_size', type: 'number', default: 150, min: 80, max: 300 },

@@ -416,6 +416,7 @@
 	"param_desc_rlhf_dpo_epochs": "DPO 训练期间偏好数据集被遍历的次数。",
 	"param_desc_tool_use_test_prompts_per_tool": "为每个已定义工具创建的测试用例数量，用于衡量调用准确性。",
 	"param_desc_tool_use_review_confidence_threshold": "自动评判器的置信度阈值，低于此值的案例将转交人工审核，而非自动通过。",
+	"param_desc_tool_use_teacher_budget_eur": "本阶段 teacher 的最高花费（欧元，不超过流水线预算）：达到后停止生成示例，并用已生成的示例训练。",
 	"param_desc_evaluation_benchmark_size": "用于衡量模型质量的最终评估集中的案例数量。",
 	"param_desc_evaluation_min_improvement_over_baseline_pct": "对于没有自己指标表的阶段，阶段后模型在同一基准上必须超过阶段前模型的幅度。",
 	"param_desc_guardrails_abstention_confidence_threshold": "低于此置信度阈值时，模型必须拒绝回答而非冒险给出错误回复。",

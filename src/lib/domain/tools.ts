@@ -56,6 +56,34 @@ export type JsonSchema = {
 	description?: string;
 };
 
+// Esito della prova manuale (POST /api/tools/{id}/try, backend lib/tools/trial.py):
+// executed false con preview = azione di scrittura non inviata.
+export type ToolTryResult = {
+	executed: boolean;
+	ok: boolean;
+	result?: unknown;
+	error?: string;
+	preview?: Record<string, unknown>;
+	durationMs?: number;
+};
+
+// Argomenti d'esempio da completare per la prova: i parametri dello schema
+// con un valore vuoto del loro tipo (o il default, o la prima opzione).
+export function argumentsSkeleton(parameters: Record<string, unknown>): Record<string, unknown> {
+	const properties = ((parameters as JsonSchema).properties ?? {}) as Record<string, JsonSchema & { default?: unknown }>;
+	const out: Record<string, unknown> = {};
+	for (const [name, schema] of Object.entries(properties)) {
+		if (schema.default !== undefined) out[name] = schema.default;
+		else if (schema.enum?.length) out[name] = schema.enum[0];
+		else if (schema.type === 'integer' || schema.type === 'number') out[name] = 0;
+		else if (schema.type === 'boolean') out[name] = false;
+		else if (schema.type === 'array') out[name] = [];
+		else if (schema.type === 'object') out[name] = {};
+		else out[name] = '';
+	}
+	return out;
+}
+
 // Un candidato dell'anteprima OpenAPI/MCP: uno strumento o un errore.
 export type ImportCandidate = { operation: string; tool?: ToolSpec; error?: string };
 

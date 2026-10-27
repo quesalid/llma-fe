@@ -8,6 +8,7 @@
 	import CatalogAddForm from '$lib/components/tools/CatalogAddForm.svelte';
 	import ImportPanel from '$lib/components/tools/ImportPanel.svelte';
 	import AgentsPanel from '$lib/components/tools/AgentsPanel.svelte';
+	import ToolTryPanel from '$lib/components/tools/ToolTryPanel.svelte';
 	import {
 		agentStatusLabel,
 		effectLabel,
@@ -34,6 +35,8 @@
 	let saving = $state(false);
 	let formError = $state('');
 	let toDelete = $state<Tool | null>(null);
+	// Strumento in prova (un pannello alla volta).
+	let trying = $state<string | null>(null);
 
 	async function load() {
 		try {
@@ -193,8 +196,12 @@
 									{/if}
 								</div>
 							{/if}
+							{#if trying === tool.id}
+								<ToolTryPanel {tool} onClose={() => (trying = null)} />
+							{/if}
 						</div>
 						<div class="side">
+							<button type="button" class="link-btn" onclick={() => (trying = trying === tool.id ? null : tool.id)}>{m.tools_try()}</button>
 							<button type="button" class="link-btn" onclick={() => ((editing = tool), (formError = ''))}>{m.tools_edit()}</button>
 							<button type="button" class="link-btn danger" onclick={() => (toDelete = tool)}>{m.tools_delete()}</button>
 						</div>

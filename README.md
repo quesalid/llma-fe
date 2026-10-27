@@ -1,38 +1,33 @@
-# sv
+# llma-fe — LLM Accademy, frontend
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+È l'interfaccia web di LLM Accademy: una SPA SvelteKit 2 con Svelte 5, Tailwind 4, Paraglide per i testi in 7 lingue e MSW per i mock.
 
-## Creating a project
+Si compila come sito statico dentro `../llma-be/static`, e lo serve il backend FastAPI. Architettura, API e convenzioni sono descritte nella documentazione tecnica del backend: [../llma-be/docs/documentazione-tecnica.md](../llma-be/docs/documentazione-tecnica.md).
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Comandi
 
-```bash
-# create a new project in the current directory
-npx sv create
-
-# create a new project in my-app
-npx sv create my-app
+```
+npm install
+npm run dev      sviluppo con i mock MSW (src/lib/mocks), senza backend
+npm run check    controllo di tipi e Svelte: va tenuto a 0 errori
+npm run build    compila in ../llma-be/static (poi committare quei file nel backend)
 ```
 
-## Developing
+In sviluppo i mock partono sempre (`src/hooks.client.ts`). Per provare con il backend vero, compila con `npm run build` e apri l'app servita da `uvicorn` (http://127.0.0.1:8000).
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## Struttura
 
-```bash
-npm run dev
+| Percorso | Contenuto |
+| --- | --- |
+| `src/routes/(app)/` | Pagine: home, nuova pipeline, pagina della pipeline, parametri di fase, strumenti, code di revisione |
+| `src/lib/domain/` | Tipi e logica di dominio. In `pipeline.ts` c'è lo schema dei parametri per fase (`PHASE_PARAM_SCHEMA`), da tenere allineato a `DEFAULT_PHASE_CONFIG` del backend |
+| `src/lib/components/` | Pannelli e modali riusabili |
+| `src/lib/api/client.ts` | `apiFetch`: token, rinnovo, logout |
+| `src/lib/mocks/` | Mock MSW per lo sviluppo |
+| `messages/*.json` | Testi in it, en, de, es, fr, pt, zh |
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
+## Convenzioni
 
-## Building
-
-To create a production version of your app:
-
-```bash
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+- **Testi:** ogni testo nuovo va in tutte e 7 le lingue di `messages/*.json`.
+- **Parametri di fase:** la descrizione di un parametro è la chiave `param_desc_<fase>_<parametro>`.
+- **Commit:** una modifica che tocca anche il backend si committa insieme nei due repository.

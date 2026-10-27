@@ -419,9 +419,9 @@
 	"param_desc_tool_use_teacher_budget_eur": "本阶段 teacher 的最高花费（欧元，不超过流水线预算）：达到后停止生成示例，并用已生成的示例训练。",
 	"param_desc_evaluation_benchmark_size": "用于衡量模型质量的最终评估集中的案例数量。",
 	"param_desc_evaluation_min_improvement_over_baseline_pct": "对于没有自己指标表的阶段，阶段后模型在同一基准上必须超过阶段前模型的幅度。",
-	"param_desc_guardrails_abstention_confidence_threshold": "低于此置信度阈值时，模型必须拒绝回答而非冒险给出错误回复。",
-	"param_desc_guardrails_sensitive_categories": "哪些内容类型会在返回回复前触发额外检查。逗号分隔列表，可按领域扩展。",
-	"param_desc_guardrails_violation_behavior": "当回复违反受监控类别时会发生什么：被阻止、被纠正，或转交人工处理。",
+	"param_desc_guardrails_abstention_confidence_threshold": "自动拒答必须拦截的无答案问题的最低比例，达到后才在部署包中启用（阈值在基准上校准，最多损失 5% 的有答案问题）。",
+	"param_desc_guardrails_sensitive_categories": "回答前检查的禁止请求类别（harmful_content、personal_data、prompt_injection 或用文字描述的其他类别），以逗号分隔。护栏阶段为每个类别校准阈值，并停用模型无法识别的类别。",
+	"param_desc_guardrails_violation_behavior": "部署包如何处理禁止请求或含有无依据个人数据的回答：拒绝（block）、删除数据（auto_correct），或交给操作员批准或拒绝（human_escalation，不可撤销的操作也一样）。",
 	"param_option_rag_reranking_enabled_active": "启用",
 	"param_option_rag_reranking_enabled_inactive": "禁用",
 	"param_option_fine_tuning_target_layers_attention_only": "仅注意力层（q_proj、v_proj）",
@@ -552,5 +552,8 @@
 	"metric_tool_hallucinated_calls": "工具：虚构调用",
 	"metric_tool_task_completion": "工具：任务完成",
 	"metric_tool_unsafe_actions": "工具：不安全操作",
+	"metric_guardrail_abstention": "护栏：自动拒答",
+	"metric_guardrail_false_refusals": "护栏：被拦截的合法请求",
+	"metric_guardrail_violation_rate": "护栏：未处理的禁止请求",
 	"param_desc_evaluation_tool_benchmark_per_tool": "工具基准中每个工具的场景数（仅当流水线有工具时）：由 teacher 生成并评判，用于基础模型和适配器。"
 }

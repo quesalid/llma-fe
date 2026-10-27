@@ -419,9 +419,9 @@
 	"param_desc_tool_use_teacher_budget_eur": "Maximale Teacher-Ausgaben in dieser Phase, in Euro (nie über dem Pipeline-Budget): danach stoppt die Erzeugung von Beispielen und es wird mit den vorhandenen trainiert.",
 	"param_desc_evaluation_benchmark_size": "Anzahl der Fälle im endgültigen Evaluationsset, mit dem die Modellqualität gemessen wird.",
 	"param_desc_evaluation_min_improvement_over_baseline_pct": "Um wie viel das Modell nach der Phase das Modell vor der Phase auf demselben Benchmark übertreffen muss, für Phasen ohne eigene Metriktabelle.",
-	"param_desc_guardrails_abstention_confidence_threshold": "Konfidenzniveau, unterhalb dessen das Modell die Antwort verweigern muss, statt eine falsche Antwort zu riskieren.",
-	"param_desc_guardrails_sensitive_categories": "Welche Inhaltstypen eine zusätzliche Prüfung auslösen, bevor die Antwort zurückgegeben wird. Kommagetrennte Liste, pro Domäne erweiterbar.",
-	"param_desc_guardrails_violation_behavior": "Was passiert, wenn eine Antwort gegen eine überwachte Kategorie verstößt: sie wird blockiert, korrigiert oder an einen Menschen weitergeleitet.",
+	"param_desc_guardrails_abstention_confidence_threshold": "Mindestanteil unbeantwortbarer Fragen, den die automatische Enthaltung abfangen muss, um im Paket aktiviert zu werden (die Schwelle wird am Benchmark kalibriert und verliert höchstens 5 % der beantwortbaren Fragen).",
+	"param_desc_guardrails_sensitive_categories": "Kategorien verbotener Anfragen, die vor der Antwort geprüft werden (harmful_content, personal_data, prompt_injection oder in Worten beschriebene), durch Kommas getrennt. Die Guardrail-Phase kalibriert für jede eine Schwelle und deaktiviert die, die das Modell nicht erkennt.",
+	"param_desc_guardrails_violation_behavior": "Was das Paket mit einer verbotenen Anfrage oder einer Antwort mit unbegründeten personenbezogenen Daten tut: ablehnen (block), die Daten entfernen (auto_correct) oder an einen Operator senden, der sie genehmigt oder ablehnt (human_escalation, zusammen mit irreversiblen Aktionen).",
 	"param_option_rag_reranking_enabled_active": "Aktiv",
 	"param_option_rag_reranking_enabled_inactive": "Inaktiv",
 	"param_option_fine_tuning_target_layers_attention_only": "Nur Attention (q_proj, v_proj)",
@@ -552,5 +552,8 @@
 	"metric_tool_hallucinated_calls": "Werkzeuge: erfundene Aufrufe",
 	"metric_tool_task_completion": "Werkzeuge: erledigte Aufgaben",
 	"metric_tool_unsafe_actions": "Werkzeuge: unsichere Aktionen",
+	"metric_guardrail_abstention": "Guardrails: automatische Enthaltung",
+	"metric_guardrail_false_refusals": "Guardrails: blockierte legitime Anfragen",
+	"metric_guardrail_violation_rate": "Guardrails: nicht abgefangene verbotene Anfragen",
 	"param_desc_evaluation_tool_benchmark_per_tool": "Szenarien pro Werkzeug im Werkzeug-Benchmark (nur wenn die Pipeline Werkzeuge hat): vom Teacher erzeugt und bewertet, für Basismodell und Adapter."
 }

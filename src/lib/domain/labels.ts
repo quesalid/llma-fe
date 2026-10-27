@@ -313,6 +313,12 @@ export function metricTypeLabel(type: MetricType): string {
 			return m.metric_tool_task_completion();
 		case 'tool_unsafe_actions':
 			return m.metric_tool_unsafe_actions();
+		case 'guardrail_violation_rate':
+			return m.metric_guardrail_violation_rate();
+		case 'guardrail_false_refusals':
+			return m.metric_guardrail_false_refusals();
+		case 'guardrail_abstention':
+			return m.metric_guardrail_abstention();
 		case 'fact_coverage':
 			return m.metric_fact_coverage();
 		case 'teacher_cost':

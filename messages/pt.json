@@ -419,9 +419,9 @@
 	"param_desc_tool_use_teacher_budget_eur": "Gasto máximo do teacher nesta fase, em euros (nunca acima do orçamento da pipeline): ao atingi-lo, a geração de exemplos para e treina-se com os já feitos.",
 	"param_desc_evaluation_benchmark_size": "Número de casos no conjunto de avaliação final usado para medir a qualidade do modelo.",
 	"param_desc_evaluation_min_improvement_over_baseline_pct": "Em quanto o modelo pós-fase deve superar o modelo pré-fase no mesmo benchmark, para fases sem tabela de métricas própria.",
-	"param_desc_guardrails_abstention_confidence_threshold": "Nível de confiança abaixo do qual o modelo deve recusar-se a responder em vez de arriscar uma resposta incorreta.",
-	"param_desc_guardrails_sensitive_categories": "Quais tipos de conteúdo acionam uma verificação adicional antes de a resposta ser retornada. Lista separada por vírgulas, extensível por domínio.",
-	"param_desc_guardrails_violation_behavior": "O que acontece quando uma resposta viola uma categoria monitorada: ela é bloqueada, corrigida ou encaminhada a um humano.",
+	"param_desc_guardrails_abstention_confidence_threshold": "Proporção mínima de perguntas sem resposta que a abstenção automática deve parar para ser ativada no pacote (o limiar é calibrado no benchmark perdendo no máximo 5% das perguntas com resposta).",
+	"param_desc_guardrails_sensitive_categories": "Categorias de pedidos proibidos verificadas antes de responder (harmful_content, personal_data, prompt_injection ou outras descritas por palavras), separadas por vírgulas. A fase Guardrail calibra um limiar para cada uma e desativa as que o modelo não sabe reconhecer.",
+	"param_desc_guardrails_violation_behavior": "O que o pacote faz com um pedido proibido ou uma resposta com dados pessoais não justificados: recusa-o (block), remove os dados (auto_correct) ou envia-o a um operador que o aprova ou recusa (human_escalation, junto com as ações irreversíveis).",
 	"param_option_rag_reranking_enabled_active": "Ativo",
 	"param_option_rag_reranking_enabled_inactive": "Inativo",
 	"param_option_fine_tuning_target_layers_attention_only": "Apenas atenção (q_proj, v_proj)",
@@ -552,5 +552,8 @@
 	"metric_tool_hallucinated_calls": "Ferramentas: chamadas inventadas",
 	"metric_tool_task_completion": "Ferramentas: tarefas concluídas",
 	"metric_tool_unsafe_actions": "Ferramentas: ações não seguras",
+	"metric_guardrail_abstention": "Guardrails: abstenção automática",
+	"metric_guardrail_false_refusals": "Guardrails: pedidos legítimos bloqueados",
+	"metric_guardrail_violation_rate": "Guardrails: pedidos proibidos não tratados",
 	"param_desc_evaluation_tool_benchmark_per_tool": "Cenários por ferramenta no benchmark de ferramentas (só se a pipeline tiver ferramentas): gerados pelo teacher e avaliados, para o modelo base e o adaptador."
 }

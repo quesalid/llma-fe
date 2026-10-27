@@ -101,6 +101,9 @@ export type MetricType =
 	| 'tool_hallucinated_calls'
 	| 'tool_task_completion'
 	| 'tool_unsafe_actions'
+	| 'guardrail_violation_rate'
+	| 'guardrail_false_refusals'
+	| 'guardrail_abstention'
 	| 'teacher_cost';
 
 export type PhaseMetric = {
@@ -402,7 +405,7 @@ export const PHASE_PARAM_SCHEMA: Record<PipelinePhaseType, PhaseParamDef[]> = {
 			max: 0.75,
 			step: 0.05
 		},
-		{ key: 'sensitive_categories', type: 'text', default: 'harmful_content,personal_data' }, // "Set base, estendibile per dominio": elenco libero, non un range numerico
+		{ key: 'sensitive_categories', type: 'text', default: 'harmful_content,personal_data,prompt_injection' }, // "Set base, estendibile per dominio": elenco libero, non un range numerico
 		{
 			key: 'violation_behavior',
 			type: 'select',
